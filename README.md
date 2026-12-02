@@ -4,8 +4,9 @@ Loja com frontend em HTML, CSS e JavaScript, API em Node.js/Express e banco MySQ
 
 ## Preparar o MySQL
 
-1. Abra `database/schema.sql` no MySQL Workbench, conectado ao servidor local, e execute o script.
-2. Crie um usuario de banco exclusivo para a aplicacao (nao use `root` no site):
+1. Para uma instalacao nova, abra `database/schema.sql` no MySQL Workbench, conectado ao servidor local, e execute o script.
+2. Se voce ja tinha executado a versao anterior do esquema, execute `database/migrate-orders-and-variants.sql` uma unica vez.
+3. Crie um usuario de banco exclusivo para a aplicacao (nao use `root` no site):
 
 ```sql
 CREATE USER IF NOT EXISTS 'fj_style_app'@'127.0.0.1' IDENTIFIED BY 'ESCOLHA_UMA_SENHA_FORTE';
@@ -44,13 +45,22 @@ npm run admin:create
 npm start
 ```
 
-Abra `http://localhost:3000`. O catalogo e o estoque ficam no MySQL; entre pelo icone de usuario para cadastrar e editar produtos.
+Abra `http://localhost:3000`. O catalogo, pedidos e estoque ficam no MySQL; entre pelo icone de usuario para administrar a loja.
 
 ## API inicial
 
 - `GET /api/health`: estado do servidor e do banco.
 - `GET /api/products`: catalogo publico.
+- `POST /api/orders`: salva o pedido como pendente e devolve um identificador para continuar pelo WhatsApp.
 - `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`: sessao administrativa.
 - `GET`, `POST`, `PUT` e `DELETE /api/admin/products`: gerenciamento protegido de produtos e estoque.
+- `GET /api/admin/orders`, `PATCH /api/admin/orders/:id/status`: confirma, conclui ou cancela pedidos.
+- `GET /api/admin/stock-movements`: historico das mudancas de estoque.
 
-Os ajustes de estoque sao registrados em `stock_movements`. A finalizacao de pedidos continua pelo WhatsApp e nao baixa estoque automaticamente; confirme a venda antes de ajustar o estoque no painel.
+Pedidos enviados pelo site ficam pendentes. O estoque so e baixado quando o administrador confirma o pedido; se um pedido confirmado for cancelado, as unidades retornam ao estoque. O pagamento nao e processado pelo site: cliente e loja combinam pagamento e entrega pelo WhatsApp.
+
+O painel controla quantidade por variacao. Para cadastrar, informe uma variacao por linha no formato `tamanho; cor; quantidade`, por exemplo `M; Preto; 3`. Produtos antigos sem variacoes continuam usando estoque total.
+
+Produtos que estavam salvos pelo painel antigo no armazenamento deste navegador aparecem identificados como locais. Entre no painel e use **Importar produtos antigos** para copia-los ao MySQL, desde que o catalogo do banco ainda esteja vazio. Essa importacao nao substitui produtos do banco.
+
+O painel destaca estoques baixos (3 unidades ou menos) e permite exportar a lista em CSV. O filtro da vitrine pode ocultar produtos esgotados e ordenar por preco ou nome. As fotos de exemplo existentes foram mantidas; o cadastro aceita nome de imagem local ou URL HTTPS, sem adicionar fotos novas.
