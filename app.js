@@ -13,6 +13,8 @@ let products = [];
 let adminProducts = [];
 let adminOrders = [];
 let stockMovements = [];
+let adminUsers = [];
+let currentAdmin = null;
 let legacyProducts = load("fj_products", []);
 if (!Array.isArray(legacyProducts)) legacyProducts = [];
 let cart = load("fj_cart", []);
@@ -111,11 +113,28 @@ function toast(message) {
   setTimeout(() => element.classList.remove("show"), 2200);
 }
 
+const categoryLabels = {
+  Bones: "Bonés",
+  Calcas: "Calças",
+  Acessorios: "Acessórios"
+};
+function categoryLabel(category) {
+  return categoryLabels[category] || category;
+}
 function renderCategories() {
   document.getElementById("categoryNav").innerHTML = categories.map(category =>
-    `<button class="category-link ${category === activeCategory ? "active" : ""}" data-category="${category}">
-      ${category}
-    </button>`
+    `<button class="category-link ${category === activeCategory ? "active" : ""}" data-category="${category}">${categoryLabel(category)}</button>`
+  ).join("");
+  document.getElementById("categoryChips").innerHTML = categories.map(category =>
+    `<button class="category-chip ${category === activeCategory ? "active" : ""}" data-category="${category}" role="tab" aria-selected="${category === activeCategory}">${categoryLabel(category)}</button>`
+  ).join("");
+  document.querySelectorAll("#headerNav [data-category]").forEach(button =>
+    button.classList.toggle("active", button.dataset.category === activeCategory)
+  );
+}
+function renderSkeletons(count = 8) {
+  document.getElementById("productsGrid").innerHTML = Array.from({ length: count }, () =>
+    `<div class="skeleton-card" aria-hidden="true"><div class="sk-img"></div><div class="sk-line"></div><div class="sk-line short"></div></div>`
   ).join("");
 }
 
@@ -133,24 +152,36 @@ function renderProducts() {
   if (sort === "name") filtered.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
 
   document.getElementById("catalogTitle").textContent =
-    activeCategory === "Todos" ? "Produtos" : activeCategory;
+    activeCategory === "Todos" ? "Produtos" : categoryLabel(activeCategory);
+  document.getElementById("resultsCount").textContent =
+    `[ ${String(filtered.length).padStart(2, "0")} ${filtered.length === 1 ? "item" : "itens"} ]`;
+  document.getElementById("heroProductCount").textContent = String(products.length).padStart(2, "0");
 
-  document.getElementById("productsGrid").innerHTML = filtered.map(product => `
-    <article class="product-card">
+  document.getElementById("productsGrid").innerHTML = filtered.map((product, index) => {
+    const soldOut = product.stock === 0;
+    const low = !soldOut && hasLowStock(product);
+    const meter = Math.max(4, Math.min(100, (Number(product.stock) / 12) * 100));
+    return `
+    <article class="product-card ${soldOut ? "sold-out" : ""}" style="--i:${Math.min(index, 12)}">
       <div class="product-image" data-product="${product.id}">
-        <img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.name)}">
-        ${product.stock === 0 ? `<span class="product-badge">Esgotado</span>` : hasLowStock(product) ? `<span class="product-badge">Poucas unidades</span>` : ""}
+        <img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.name)}" loading="lazy">
+        ${soldOut ? `<span class="product-badge out">Esgotado</span>` : low ? `<span class="product-badge">Últimas unidades</span>` : ""}
+        <span class="quick-view">Ver detalhes</span>
       </div>
       <div class="product-info">
-        <span class="product-category">${escapeHtml(product.category)}</span>
+        <div class="product-meta">
+          <span class="product-category">${escapeHtml(categoryLabel(product.category))}</span>
+          <span class="product-sku">#${String(product.id).padStart(4, "0")}</span>
+        </div>
         <h3 class="product-name">${escapeHtml(product.name)}</h3>
         <div class="product-bottom">
           <span class="product-price">${money(product.price)}</span>
-          <button class="add-button" data-add="${product.id}" ${product.stock === 0 || !catalogReady ? "disabled" : ""} aria-label="Adicionar ${escapeHtml(product.name)}">+</button>
+          <button class="add-button" data-add="${product.id}" ${soldOut || !catalogReady ? "disabled" : ""} aria-label="Adicionar ${escapeHtml(product.name)}">+</button>
         </div>
+        <div class="stock-meter ${low || soldOut ? "low" : ""}" title="${product.stock} em estoque"><span style="width:${soldOut ? 0 : meter}%"></span></div>
       </div>
-    </article>
-  `).join("") || `<p>Nenhum produto encontrado.</p>`;
+    </article>`;
+  }).join("") || `<div class="empty-state"><strong>Nenhum produto encontrado</strong>Tente outra busca ou categoria. <code>// 0 resultados</code></div>`;
 }
 
 function openProduct(id) {
@@ -164,9 +195,10 @@ function openProduct(id) {
     <div class="product-detail">
       <div class="product-detail-image"><img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.name)}"></div>
       <div class="product-detail-copy">
-        <span class="product-category">${escapeHtml(product.category)}</span>
+        <span class="product-category">${escapeHtml(categoryLabel(product.category))} // #${String(product.id).padStart(4, "0")}</span>
         <h2>${escapeHtml(product.name)}</h2>
         <div class="detail-price">${money(product.price)}</div>
+        <div class="detail-pix">Pagamento via Pix, cartão ou dinheiro</div>
         ${sizes.length ? `<span class="option-label">Tamanho</span>
           <div class="size-options">${sizes.map((size, index) =>
             `<button class="size-option ${index === 0 ? "active" : ""}" data-size="${escapeHtml(size)}">${escapeHtml(size)}</button>`
@@ -177,6 +209,10 @@ function openProduct(id) {
           ).join("")}</div>` : ""}
         <p class="variant-availability" id="variantAvailability"></p>
         <button class="primary-button detail-add" id="detailAdd">Adicionar ao carrinho</button>
+        <ul class="detail-perks">
+          <li>Pedido finalizado pelo WhatsApp</li>
+          <li>Entrega combinada diretamente com a loja</li>
+        </ul>
       </div>
     </div>
   `;
@@ -194,8 +230,11 @@ function openProduct(id) {
   });
   function updateVariantAvailability() {
     const available = variantStock(product, selectedSize, selectedColor);
-    document.getElementById("variantAvailability").textContent =
-      available > 0 ? `${available} unidade(s) disponivel(is)` : "Esta variacao esta esgotada";
+    const availability = document.getElementById("variantAvailability");
+    availability.textContent = available > 0
+      ? `● ${available} ${available === 1 ? "unidade disponível" : "unidades disponíveis"}`
+      : "● Esta variação está esgotada";
+    availability.className = `variant-availability ${available > 0 ? "ok" : "out"}`;
     document.getElementById("detailAdd").disabled = !catalogReady || available < 1;
   }
   document.getElementById("detailAdd").onclick = () => addToCart(product.id, selectedSize, selectedColor);
@@ -220,7 +259,7 @@ function addToCart(id, size = null, color = null) {
   const key = `${id}::${size || ""}::${color || ""}`;
   const existing = cart.find(item => item.key === key);
   if (existing && existing.quantity >= variantStock(product, size || "", color || "")) {
-    toast("Nao ha mais unidades dessa variacao.");
+    toast("Não há mais unidades dessa variação.");
     return;
   }
   if (existing) existing.quantity++;
@@ -232,8 +271,14 @@ function addToCart(id, size = null, color = null) {
 }
 
 function updateCartCount() {
-  document.getElementById("cartCount").textContent =
-    cart.reduce((total, item) => total + item.quantity, 0);
+  const element = document.getElementById("cartCount");
+  const count = cart.reduce((total, item) => total + item.quantity, 0);
+  if (element.textContent !== String(count)) {
+    element.classList.remove("bump");
+    void element.offsetWidth;
+    element.classList.add("bump");
+  }
+  element.textContent = count;
 }
 
 function renderCart() {
@@ -244,7 +289,11 @@ function renderCart() {
   updateCartCount();
   if (!cart.length) {
     document.getElementById("cartItems").innerHTML =
-      `<div class="empty-cart">Seu carrinho esta vazio</div>`;
+      `<div class="empty-cart">
+        <svg viewBox="0 0 24 24"><path d="M3 4h2l2.4 10.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 2-1.6L21 7H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>
+        <strong>Seu carrinho está vazio</strong>
+        <span>Explore o catálogo e adicione suas peças.</span>
+      </div>`;
     document.getElementById("cartFooter").innerHTML = "";
     return;
   }
@@ -258,13 +307,14 @@ function renderCart() {
         <strong>${escapeHtml(product.name)}</strong>
         ${item.size ? `<small>Tamanho: ${escapeHtml(item.size)}</small>` : ""}
         ${item.color ? `<small>Cor: ${escapeHtml(item.color)}</small>` : ""}
+        <span class="cart-line-price">${money(product.price * item.quantity)}</span>
         <div class="qty">
-          <button data-cart-minus="${escapeHtml(item.key)}">-</button>
+          <button data-cart-minus="${escapeHtml(item.key)}" aria-label="Diminuir quantidade">−</button>
           <span>${item.quantity}</span>
-          <button data-cart-plus="${escapeHtml(item.key)}">+</button>
+          <button data-cart-plus="${escapeHtml(item.key)}" aria-label="Aumentar quantidade">+</button>
         </div>
       </div>
-      <button class="remove-item" data-cart-remove="${escapeHtml(item.key)}" aria-label="Remover">&times;</button>
+      <button class="remove-item" data-cart-remove="${escapeHtml(item.key)}" aria-label="Remover ${escapeHtml(product.name)}">&times;</button>
     </div>`;
   }).join("");
 
@@ -290,7 +340,7 @@ function changeQuantity(key, delta) {
   const product = products.find(productItem => productItem.id === item.id);
   if (delta > 0 && product &&
       item.quantity >= variantStock(product, item.size || "", item.color || "")) {
-    toast("Nao ha mais unidades dessa variacao.");
+    toast("Não há mais unidades dessa variação.");
     return;
   }
   item.quantity += delta;
@@ -305,7 +355,7 @@ function removeCartItem(key) {
 }
 function checkout() {
   if (!catalogReady || !cart.length) {
-    toast("Seu carrinho esta vazio");
+    toast("Seu carrinho está vazio");
     return;
   }
   document.getElementById("checkoutDialog").showModal();
@@ -365,8 +415,9 @@ async function openAdmin() {
   document.getElementById("adminContent").innerHTML = `
     <div class="login-panel">
       <form class="login-box" id="loginForm">
-        <p class="eyebrow">FJ Style</p>
-        <h2>Area administrativa</h2>
+        <img src="logo.jpeg" alt="FJ Style">
+        <p class="eyebrow">// Acesso restrito</p>
+        <h2>Área administrativa</h2>
         <input id="adminUser" placeholder="Usuario" autocomplete="username" required>
         <input id="adminPassword" type="password" placeholder="Senha" autocomplete="current-password" required>
         <p class="login-error" id="loginError" role="alert"></p>
@@ -405,9 +456,10 @@ async function openAdmin() {
 
 async function renderAdmin(view = "dashboard") {
   try {
-    await api("/api/auth/me");
+    currentAdmin = await api("/api/auth/me");
     const requests = [];
-    if (view !== "new") requests.push(api("/api/admin/products").then(result => { adminProducts = result; }));
+    if (view === "admins") requests.push(api("/api/admin/users").then(result => { adminUsers = result; }));
+    if (view !== "new" && view !== "admins") requests.push(api("/api/admin/products").then(result => { adminProducts = result; }));
     if (view === "dashboard" || view === "orders") {
       requests.push(api("/api/admin/orders").then(result => { adminOrders = result; }));
     }
@@ -424,13 +476,11 @@ async function renderAdmin(view = "dashboard") {
   document.getElementById("adminContent").innerHTML = `
     <div class="admin-panel">
       <aside class="admin-nav">
-        <div class="admin-brand"><img src="logo.jpeg" alt="FJ Style"></div>
-        <button class="${view === "dashboard" ? "active" : ""}" data-admin-view="dashboard">Dashboard</button>
-        <button class="${view === "products" ? "active" : ""}" data-admin-view="products">Produtos</button>
-        <button class="${view === "orders" ? "active" : ""}" data-admin-view="orders">Pedidos</button>
-        <button class="${view === "stock" ? "active" : ""}" data-admin-view="stock">Estoque</button>
-        <button class="${view === "new" ? "active" : ""}" data-admin-view="new">Novo produto</button>
-        <button id="adminLogout">Sair</button>
+        <div class="admin-brand"><img src="logo.jpeg" alt="FJ Style"><span class="mono-label">// ${escapeHtml(currentAdmin?.username || "admin")}</span></div>
+        ${adminNavItems.map(item =>
+          `<button class="${view === item.view ? "active" : ""}" data-admin-view="${item.view}">${adminIcon(item.icon)}${item.label}</button>`
+        ).join("")}
+        <button id="adminLogout">${adminIcon("logout")}Sair</button>
       </aside>
       <main class="admin-main" id="adminMain"></main>
     </div>
@@ -450,7 +500,125 @@ async function renderAdmin(view = "dashboard") {
   else if (view === "products") renderAdminProducts();
   else if (view === "orders") renderAdminOrders();
   else if (view === "stock") renderStockMovements();
+  else if (view === "admins") renderAdminUsers();
   else renderDashboard();
+}
+
+const adminNavItems = [
+  { view: "dashboard", label: "Dashboard", icon: "grid" },
+  { view: "products", label: "Produtos", icon: "box" },
+  { view: "orders", label: "Pedidos", icon: "receipt" },
+  { view: "stock", label: "Estoque", icon: "chart" },
+  { view: "new", label: "Novo produto", icon: "plus" },
+  { view: "admins", label: "Administradores", icon: "users" }
+];
+const adminIconPaths = {
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  box: '<path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
+  receipt: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h6"/>',
+  chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  plus: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+  users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20v-1a6 6 0 0 1 12 0v1"/><path d="M16 4.5a3 3 0 0 1 0 6M18 14.5a5 5 0 0 1 3 4.5v1"/>',
+  logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/>'
+};
+function adminIcon(name) {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true">${adminIconPaths[name]}</svg>`;
+}
+
+function renderAdminUsers() {
+  document.getElementById("adminMain").innerHTML = `
+    <div class="admin-header"><h2>Administradores</h2><span class="mono-label">[ ${String(adminUsers.length).padStart(2, "0")} contas ]</span></div>
+    <div class="admin-grid">
+      <section class="admin-card">
+        <h3>Contas com acesso</h3>
+        <div class="admin-table-wrap"><table class="admin-table">
+          <thead><tr><th>Usuário</th><th>Criado em</th><th>Ações</th></tr></thead>
+          <tbody>${adminUsers.map(user => `
+            <tr>
+              <td><strong>${escapeHtml(user.username)}</strong> ${user.isCurrent ? '<span class="you-tag">você</span>' : ""}</td>
+              <td class="mono-cell">${new Date(user.createdAt).toLocaleDateString("pt-BR")}</td>
+              <td><div class="table-actions">${user.isCurrent || adminUsers.length <= 1 ? "" : `<button data-remove-admin="${user.id}" data-admin-name="${escapeHtml(user.username)}">Remover</button>`}</div></td>
+            </tr>`).join("")}</tbody>
+        </table></div>
+      </section>
+      <section class="admin-card">
+        <h3>Novo administrador</h3>
+        <p class="admin-card-note">A nova conta terá acesso completo: produtos, estoque, pedidos e administradores.</p>
+        <form class="product-form compact" id="newAdminForm" autocomplete="off">
+          <label class="full">Usuário<input name="username" minlength="3" maxlength="80" pattern="[a-zA-Z0-9._\-]{3,80}" placeholder="ex.: joao.silva" required></label>
+          <label class="full">Senha<input name="password" type="password" minlength="12" maxlength="1024" autocomplete="new-password" required><small>Mínimo de 12 caracteres.</small></label>
+          <label class="full">Confirmar senha<input name="confirm" type="password" minlength="12" maxlength="1024" autocomplete="new-password" required></label>
+          <div class="full"><button class="primary-button" type="submit">Criar administrador</button></div>
+        </form>
+      </section>
+      <section class="admin-card">
+        <h3>Alterar minha senha</h3>
+        <form class="product-form compact" id="changePasswordForm">
+          <label class="full">Senha atual<input name="currentPassword" type="password" autocomplete="current-password" required></label>
+          <label class="full">Nova senha<input name="newPassword" type="password" minlength="12" maxlength="1024" autocomplete="new-password" required></label>
+          <label class="full">Confirmar nova senha<input name="confirm" type="password" minlength="12" maxlength="1024" autocomplete="new-password" required></label>
+          <div class="full"><button class="outline-button" type="submit">Salvar nova senha</button></div>
+        </form>
+      </section>
+    </div>
+  `;
+
+  document.getElementById("newAdminForm").onsubmit = async event => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    if (form.get("password") !== form.get("confirm")) {
+      toast("As senhas não conferem.");
+      return;
+    }
+    const button = event.currentTarget.querySelector("button");
+    button.disabled = true;
+    try {
+      await api("/api/admin/users", {
+        method: "POST",
+        body: JSON.stringify({ username: form.get("username").trim(), password: form.get("password") })
+      });
+      toast("Administrador criado.");
+      await renderAdmin("admins");
+    } catch (error) {
+      button.disabled = false;
+      toast(error.message);
+    }
+  };
+
+  document.getElementById("changePasswordForm").onsubmit = async event => {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    if (form.get("newPassword") !== form.get("confirm")) {
+      toast("As senhas não conferem.");
+      return;
+    }
+    try {
+      await api("/api/admin/users/me/password", {
+        method: "PUT",
+        body: JSON.stringify({ currentPassword: form.get("currentPassword"), newPassword: form.get("newPassword") })
+      });
+      formElement.reset();
+      toast("Senha alterada.");
+    } catch (error) {
+      toast(error.message);
+    }
+  };
+
+  document.querySelectorAll("[data-remove-admin]").forEach(button => {
+    button.onclick = async () => {
+      if (!confirm(`Remover o acesso de "${button.dataset.adminName}"?`)) return;
+      button.disabled = true;
+      try {
+        await api(`/api/admin/users/${button.dataset.removeAdmin}`, { method: "DELETE" });
+        toast("Administrador removido.");
+        await renderAdmin("admins");
+      } catch (error) {
+        button.disabled = false;
+        toast(error.message);
+      }
+    };
+  });
 }
 
 function renderDashboard() {
@@ -463,9 +631,9 @@ function renderDashboard() {
     <div class="stats">
       <div class="stat"><span>Produtos</span><strong>${adminProducts.length}</strong></div>
       <div class="stat"><span>Itens em estoque</span><strong>${totalStock}</strong></div>
-      <div class="stat"><span>Valor em estoque</span><strong>${money(value)}</strong></div>
-      <div class="stat"><span>Estoque baixo</span><strong>${lowStock}</strong></div>
-      <div class="stat"><span>Pedidos pendentes</span><strong>${pendingOrders}</strong></div>
+      <div class="stat gold"><span>Valor em estoque</span><strong>${money(value)}</strong></div>
+      <div class="stat warn"><span>Estoque baixo</span><strong>${lowStock}</strong></div>
+      <div class="stat gold"><span>Pedidos pendentes</span><strong>${pendingOrders}</strong></div>
     </div>
     ${adminProductTable()}
   `;
@@ -543,7 +711,7 @@ function renderStockMovements() {
         <tr>
           <td>${new Date(movement.createdAt).toLocaleString("pt-BR")}</td>
           <td>${escapeHtml(movement.productName)}${movement.size ? ` (${escapeHtml(movement.size)})` : ""}${movement.color ? ` / ${escapeHtml(movement.color)}` : ""}</td>
-          <td>${movement.quantityChange > 0 ? "+" : ""}${movement.quantityChange}</td>
+          <td class="${movement.quantityChange > 0 ? "movement-in" : "movement-out"}">${movement.quantityChange > 0 ? "+" : ""}${movement.quantityChange}</td>
           <td>${escapeHtml(movement.reason)}</td>
         </tr>
       `).join("") || `<tr><td colspan="4">Ainda nao ha movimentacoes.</td></tr>`}</tbody>
@@ -726,7 +894,7 @@ function closeMenu() {
 }
 document.getElementById("closeMenu").onclick = closeMenu;
 document.getElementById("overlay").onclick = closeMenu;
-document.getElementById("categoryNav").onclick = event => {
+function selectCategory(event) {
   const button = event.target.closest("[data-category]");
   if (!button) return;
   activeCategory = button.dataset.category;
@@ -734,7 +902,10 @@ document.getElementById("categoryNav").onclick = event => {
   renderProducts();
   closeMenu();
   document.getElementById("catalog").scrollIntoView();
-};
+}
+document.getElementById("categoryNav").onclick = selectCategory;
+document.getElementById("categoryChips").onclick = selectCategory;
+document.getElementById("headerNav").onclick = selectCategory;
 document.getElementById("productsGrid").onclick = event => {
   const add = event.target.closest("[data-add]");
   const image = event.target.closest("[data-product]");
@@ -748,8 +919,26 @@ document.getElementById("filtersButton").onclick = () => {
 };
 document.getElementById("availabilityFilter").onchange = renderProducts;
 document.getElementById("sortFilter").onchange = renderProducts;
-document.getElementById("searchButton").onclick = () =>
-  document.getElementById("searchWrap").classList.toggle("open");
+function focusSearch() {
+  const wrap = document.getElementById("searchWrap");
+  document.getElementById("catalog").scrollIntoView();
+  document.getElementById("searchInput").focus({ preventScroll: true });
+  wrap.classList.remove("flash");
+  void wrap.offsetWidth;
+  wrap.classList.add("flash");
+}
+document.getElementById("searchButton").onclick = focusSearch;
+document.addEventListener("keydown", event => {
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
+  if (event.key === "/" && !typing && !document.querySelector("dialog[open]")) {
+    event.preventDefault();
+    focusSearch();
+  }
+});
+const topbar = document.getElementById("topbar");
+window.addEventListener("scroll", () => {
+  topbar.classList.toggle("scrolled", window.scrollY > 20);
+}, { passive: true });
 document.getElementById("searchInput").oninput = renderProducts;
 document.getElementById("shopButton").onclick = () =>
   document.getElementById("catalog").scrollIntoView();
@@ -764,5 +953,6 @@ document.querySelectorAll("[data-close-dialog]").forEach(button =>
 );
 
 renderCategories();
+renderSkeletons();
 renderCart();
 loadProducts();

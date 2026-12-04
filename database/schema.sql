@@ -36,13 +36,13 @@ CREATE TABLE IF NOT EXISTS stock_movements (
   variant_color VARCHAR(40) NULL,
   quantity_change INT NOT NULL,
   reason VARCHAR(120) NOT NULL,
-  admin_id BIGINT UNSIGNED NOT NULL,
+  admin_id BIGINT UNSIGNED NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY idx_stock_movements_product (product_id),
   KEY idx_stock_movements_created (created_at),
   CONSTRAINT fk_stock_movements_admin
-    FOREIGN KEY (admin_id) REFERENCES admins (id)
+    FOREIGN KEY (admin_id) REFERENCES admins (id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS orders (

@@ -24,7 +24,9 @@ async function createAdmin() {
     database: process.env.DB_NAME,
     waitForConnections: true,
     connectionLimit: 2,
-    charset: "utf8mb4"
+    charset: "utf8mb4",
+    // Apenas em conexoes locais (loopback): a chave RSA nao trafega por nenhuma rede.
+    allowPublicKeyRetrieval: ["127.0.0.1", "localhost", "::1"].includes(process.env.DB_HOST)
   });
 
   try {

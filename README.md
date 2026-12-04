@@ -56,6 +56,18 @@ Abra `http://localhost:3000`. O catalogo, pedidos e estoque ficam no MySQL; entr
 - `GET`, `POST`, `PUT` e `DELETE /api/admin/products`: gerenciamento protegido de produtos e estoque.
 - `GET /api/admin/orders`, `PATCH /api/admin/orders/:id/status`: confirma, conclui ou cancela pedidos.
 - `GET /api/admin/stock-movements`: historico das mudancas de estoque.
+- `GET`, `POST /api/admin/users`, `DELETE /api/admin/users/:id`: lista, cria e remove administradores.
+- `PUT /api/admin/users/me/password`: troca a senha do administrador logado.
+
+## Administradores
+
+O primeiro administrador e criado com `npm run admin:create`, usando `ADMIN_USERNAME` e `ADMIN_PASSWORD` do `.env`. Depois disso, entre no painel (icone de usuario) e abra **Administradores** para:
+
+- criar novas contas de administrador (usuario de 3 a 80 caracteres e senha com pelo menos 12);
+- remover contas de outros administradores (a propria conta e o ultimo administrador nao podem ser removidos; contas com historico de estoque ficam preservadas);
+- trocar a propria senha.
+
+Um administrador removido perde o acesso imediatamente, mesmo que ainda esteja com o painel aberto.
 
 Pedidos enviados pelo site ficam pendentes. O estoque so e baixado quando o administrador confirma o pedido; se um pedido confirmado for cancelado, as unidades retornam ao estoque. O pagamento nao e processado pelo site: cliente e loja combinam pagamento e entrega pelo WhatsApp.
 

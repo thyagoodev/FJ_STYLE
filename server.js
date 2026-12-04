@@ -62,7 +62,9 @@ const pool = mysql.createPool({
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0,
-  charset: "utf8mb4"
+  charset: "utf8mb4",
+  // Apenas em conexoes locais (loopback): a chave RSA nao trafega por nenhuma rede.
+  allowPublicKeyRetrieval: ["127.0.0.1", "localhost", "::1"].includes(process.env.DB_HOST)
 });
 
 app.disable("x-powered-by");
@@ -201,20 +203,40 @@ function validateProduct(body) {
   };
 }
 
-function requireAdmin(req, res, next) {
+async function requireAdmin(req, res, next) {
   const token = req.cookies[cookieName];
   if (!token) return res.status(401).json({ error: "Entre na area administrativa." });
+  let payload;
   try {
-    const payload = jwt.verify(token, jwtSecret, {
+    payload = jwt.verify(token, jwtSecret, {
       issuer: "fj-style",
       audience: "fj-style-admin"
     });
-    req.admin = { id: Number(payload.sub), username: payload.username };
-    return next();
   } catch {
     res.clearCookie(cookieName, cookieOptions);
     return res.status(401).json({ error: "Sua sessao expirou. Entre novamente." });
   }
+  // A conta precisa continuar existindo: administradores removidos perdem o acesso na hora.
+  const [rows] = await pool.execute(
+    "SELECT id, username FROM admins WHERE id = ? LIMIT 1",
+    [Number(payload.sub)]
+  );
+  if (!rows.length) {
+    res.clearCookie(cookieName, cookieOptions);
+    return res.status(401).json({ error: "Esta conta administrativa nao existe mais." });
+  }
+  req.admin = { id: Number(rows[0].id), username: rows[0].username };
+  return next();
+}
+
+const USERNAME_PATTERN = /^[a-zA-Z0-9._-]{3,80}$/;
+const MIN_ADMIN_PASSWORD = 12;
+
+function validateNewPassword(password) {
+  if (typeof password !== "string" || password.length < MIN_ADMIN_PASSWORD || password.length > 1024) {
+    throw httpError(400, `A senha deve ter pelo menos ${MIN_ADMIN_PASSWORD} caracteres.`);
+  }
+  return password;
 }
 
 async function recordStockMovement(
@@ -514,6 +536,86 @@ app.get("/api/auth/me", requireAdmin, (req, res) => {
 app.post("/api/auth/logout", (req, res) => {
   res.clearCookie(cookieName, cookieOptions);
   res.status(204).end();
+});
+
+const adminAccountLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: "Muitas alteracoes de contas. Aguarde alguns minutos." }
+});
+
+app.get("/api/admin/users", requireAdmin, async (req, res) => {
+  const [rows] = await pool.execute(
+    "SELECT id, username, created_at FROM admins ORDER BY created_at ASC, id ASC"
+  );
+  res.json(rows.map(row => ({
+    id: Number(row.id),
+    username: row.username,
+    createdAt: row.created_at,
+    isCurrent: Number(row.id) === req.admin.id
+  })));
+});
+
+app.post("/api/admin/users", requireAdmin, adminAccountLimiter, async (req, res) => {
+  const body = req.body && typeof req.body === "object" ? req.body : {};
+  const username = typeof body.username === "string" ? body.username.trim() : "";
+  if (!USERNAME_PATTERN.test(username)) {
+    throw httpError(400, "O usuario deve ter de 3 a 80 caracteres: letras, numeros, ponto, hifen ou sublinhado.");
+  }
+  const password = validateNewPassword(body.password);
+  const passwordHash = await bcrypt.hash(password, 12);
+  try {
+    const [result] = await pool.execute(
+      "INSERT INTO admins (username, password_hash) VALUES (?, ?)",
+      [username, passwordHash]
+    );
+    res.status(201).json({ id: Number(result.insertId), username });
+  } catch (error) {
+    if (error.code === "ER_DUP_ENTRY") throw httpError(409, "Ja existe um administrador com esse usuario.");
+    throw error;
+  }
+});
+
+app.put("/api/admin/users/me/password", requireAdmin, adminAccountLimiter, async (req, res) => {
+  const body = req.body && typeof req.body === "object" ? req.body : {};
+  const currentPassword = typeof body.currentPassword === "string" ? body.currentPassword : "";
+  const newPassword = validateNewPassword(body.newPassword);
+  const [rows] = await pool.execute(
+    "SELECT password_hash FROM admins WHERE id = ? LIMIT 1",
+    [req.admin.id]
+  );
+  if (!rows.length || !(await bcrypt.compare(currentPassword, rows[0].password_hash))) {
+    throw httpError(400, "A senha atual esta incorreta.");
+  }
+  const passwordHash = await bcrypt.hash(newPassword, 12);
+  await pool.execute("UPDATE admins SET password_hash = ? WHERE id = ?", [passwordHash, req.admin.id]);
+  res.status(204).end();
+});
+
+app.delete("/api/admin/users/:id", requireAdmin, adminAccountLimiter, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) throw httpError(400, "Identificador de administrador invalido.");
+  if (id === req.admin.id) throw httpError(400, "Voce nao pode remover a propria conta.");
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [admins] = await connection.execute("SELECT id FROM admins FOR UPDATE");
+    if (!admins.some(admin => Number(admin.id) === id)) throw httpError(404, "Administrador nao encontrado.");
+    if (admins.length <= 1) throw httpError(400, "A loja precisa de pelo menos um administrador.");
+    await connection.execute("DELETE FROM admins WHERE id = ?", [id]);
+    await connection.commit();
+    res.status(204).end();
+  } catch (error) {
+    await connection.rollback();
+    if (error.code === "ER_ROW_IS_REFERENCED" || error.code === "ER_ROW_IS_REFERENCED_2") {
+      throw httpError(409, "Execute database/migrate-admin-removal.sql para permitir remover administradores com historico de estoque.");
+    }
+    throw error;
+  } finally {
+    connection.release();
+  }
 });
 
 app.get("/api/admin/products", requireAdmin, async (req, res) => {

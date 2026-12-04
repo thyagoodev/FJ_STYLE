@@ -3,80 +3,171 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#09111f">
+  <meta name="theme-color" content="#05070c">
+  <meta name="description" content="FJ Style - moda masculina selecionada. Camisas, bonés, shorts e calças em Rosário do Catete - SE.">
   <title>FJ Style - Loja</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Oswald:wght@500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header class="topbar">
-    <button class="icon-button menu-button" id="menuButton" aria-label="Abrir categorias">
-      <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-    </button>
-    <a class="brand" href="#" aria-label="FJ Style">
-      <img src="logo.jpeg" alt="FJ Style">
-    </a>
+  <div class="bg-fx" aria-hidden="true">
+    <div class="bg-grid"></div>
+    <div class="bg-orb orb-gold"></div>
+    <div class="bg-orb orb-white"></div>
+  </div>
+
+  <div class="announce">
+    <div class="announce-track">
+      <span>✦ Coleção 2026 disponível</span>
+      <span>✦ Pagamento via Pix, cartão ou dinheiro</span>
+      <span>✦ Finalize seu pedido pelo WhatsApp</span>
+      <span>✦ Entrega combinada em Rosário do Catete e região</span>
+      <span>✦ Coleção 2026 disponível</span>
+      <span>✦ Pagamento via Pix, cartão ou dinheiro</span>
+      <span>✦ Finalize seu pedido pelo WhatsApp</span>
+      <span>✦ Entrega combinada em Rosário do Catete e região</span>
+    </div>
+  </div>
+
+  <header class="topbar" id="topbar">
+    <div class="topbar-left">
+      <button class="icon-button menu-button" id="menuButton" aria-label="Abrir categorias">
+        <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h16"/></svg>
+      </button>
+      <a class="brand" href="#" aria-label="FJ Style - início">
+        <img src="logo.jpeg" alt="FJ Style">
+      </a>
+    </div>
+    <nav class="header-nav" id="headerNav" aria-label="Categorias principais">
+      <button data-category="Todos">Início</button>
+      <button data-category="Camisas">Camisas</button>
+      <button data-category="Camisas de time">Times</button>
+      <button data-category="Bones">Bonés</button>
+      <button data-category="Short jeans">Shorts</button>
+      <button data-category="Calcas">Calças</button>
+      <button data-category="Acessorios">Acessórios</button>
+    </nav>
     <div class="header-actions">
       <button class="icon-button" id="searchButton" aria-label="Pesquisar">
         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg>
       </button>
-      <button class="icon-button cart-button" id="cartButton" aria-label="Carrinho">
-        <svg viewBox="0 0 24 24"><path d="M3 4h2l2.4 10.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 2-1.6L21 7H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>
-        <span class="cart-count" id="cartCount">0</span>
-      </button>
-      <button class="icon-button" id="adminButton" aria-label="Area administrativa">
+      <button class="icon-button" id="adminButton" aria-label="Área administrativa">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg>
+      </button>
+      <button class="cart-button" id="cartButton" aria-label="Carrinho">
+        <svg viewBox="0 0 24 24"><path d="M3 4h2l2.4 10.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 2-1.6L21 7H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>
+        <span class="cart-label">Carrinho</span>
+        <span class="cart-count" id="cartCount">0</span>
       </button>
     </div>
   </header>
 
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-head">
-      <strong>Categorias</strong>
+      <span class="mono-label">// Categorias</span>
       <button class="icon-button" id="closeMenu" aria-label="Fechar">&times;</button>
     </div>
     <nav id="categoryNav"></nav>
+    <div class="sidebar-foot mono-label">FJ.STYLE / v2026</div>
   </aside>
   <div class="overlay" id="overlay"></div>
 
   <main>
     <section class="hero">
       <div class="hero-copy">
-        <p class="eyebrow">Colecao 2026</p>
-        <h1>Vista seu<br><span>estilo.</span></h1>
-        <p>Roupas selecionadas para quem gosta de autenticidade.</p>
-        <button class="primary-button" id="shopButton">Ver produtos</button>
+        <p class="eyebrow"><span class="blink">▍</span>Coleção 2026 // drop ativo</p>
+        <h1>Vista seu<br><span class="glow-text">estilo.</span></h1>
+        <p class="hero-lead">Peças selecionadas para quem gosta de autenticidade. Escolha online, finalize pelo WhatsApp e combine a entrega em poucos cliques.</p>
+        <div class="hero-actions">
+          <button class="primary-button" id="shopButton">
+            Ver produtos
+            <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </button>
+          <a class="ghost-button" href="https://wa.me/5579998422565?text=Ola%2C%20FJ%20Style!%20Tenho%20uma%20duvida." target="_blank" rel="noopener noreferrer">Falar no WhatsApp</a>
+        </div>
+        <dl class="hero-stats">
+          <div><dt>Produtos</dt><dd id="heroProductCount">--</dd></div>
+          <div><dt>Pagamento</dt><dd>Pix</dd></div>
+          <div><dt>Atendimento</dt><dd>WhatsApp</dd></div>
+        </dl>
       </div>
-      <img src="IMG_3595.jpeg" alt="Camisas e shorts da FJ Style">
+      <div class="hero-visual">
+        <div class="hud-frame">
+          <span class="corner tl"></span><span class="corner tr"></span>
+          <span class="corner bl"></span><span class="corner br"></span>
+          <img src="IMG_3595.jpeg" alt="Camisas e shorts da FJ Style">
+          <div class="scanline"></div>
+          <span class="hud-tag tag-top">SCAN://FJ-2026</span>
+          <span class="hud-tag tag-bottom"><i></i>Em estoque</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="ticker" aria-hidden="true">
+      <div class="ticker-track">
+        <span>Camisas</span><span>Bonés</span><span>Camisas de time</span><span>Short jeans</span><span>Calças</span><span>Acessórios</span><span>Pix</span><span>Entrega combinada</span>
+        <span>Camisas</span><span>Bonés</span><span>Camisas de time</span><span>Short jeans</span><span>Calças</span><span>Acessórios</span><span>Pix</span><span>Entrega combinada</span>
+      </div>
+    </div>
+
+    <section class="features">
+      <article class="feature">
+        <svg viewBox="0 0 24 24"><path d="M12 3 4 7v5c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V7l-8-4Z"/><path d="m9 12 2 2 4-4"/></svg>
+        <div><strong>Peças selecionadas</strong><span>Curadoria de marcas e modelos</span></div>
+      </article>
+      <article class="feature">
+        <svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 1 3.2 6.4L4 20l1.1-3.6A8 8 0 0 1 4 12Z"/><path d="M9 10c.5 2 2 3.5 4 4"/></svg>
+        <div><strong>Pedido via WhatsApp</strong><span>Atendimento direto com a loja</span></div>
+      </article>
+      <article class="feature">
+        <svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18M7 15h3"/></svg>
+        <div><strong>Pague como preferir</strong><span>Pix, dinheiro, cartão ou boleto</span></div>
+      </article>
+      <article class="feature">
+        <svg viewBox="0 0 24 24"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/></svg>
+        <div><strong>Entrega combinada</strong><span>Rosário do Catete e região</span></div>
+      </article>
     </section>
 
     <section class="catalog" id="catalog">
       <div class="section-head">
         <div>
-          <p class="eyebrow">FJ Style</p>
+          <p class="eyebrow">// Catálogo</p>
           <h2 id="catalogTitle">Produtos</h2>
+        </div>
+        <span class="results-count mono-label" id="resultsCount"></span>
+      </div>
+
+      <div class="category-chips" id="categoryChips" role="tablist" aria-label="Categorias"></div>
+
+      <div class="toolbar">
+        <div class="search-wrap" id="searchWrap">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg>
+          <input id="searchInput" type="search" placeholder="Buscar produto, categoria..." aria-label="Buscar produto">
+          <kbd>/</kbd>
         </div>
         <button class="outline-button" id="filtersButton" aria-expanded="false">
           <svg viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg>
           Filtros
         </button>
       </div>
-      <div class="search-wrap" id="searchWrap">
-        <input id="searchInput" type="search" placeholder="Buscar produto...">
-      </div>
       <div class="filter-panel" id="filterPanel">
-        <select id="availabilityFilter" aria-label="Filtrar disponibilidade">
-          <option value="all">Todos os estoques</option>
-          <option value="available">Somente disponiveis</option>
-        </select>
-        <select id="sortFilter" aria-label="Ordenar produtos">
-          <option value="default">Ordenacao padrao</option>
-          <option value="price-asc">Menor preco</option>
-          <option value="price-desc">Maior preco</option>
-          <option value="name">Nome A-Z</option>
-        </select>
+        <label><span class="mono-label">Estoque</span>
+          <select id="availabilityFilter" aria-label="Filtrar disponibilidade">
+            <option value="all">Todos os estoques</option>
+            <option value="available">Somente disponíveis</option>
+          </select>
+        </label>
+        <label><span class="mono-label">Ordenar</span>
+          <select id="sortFilter" aria-label="Ordenar produtos">
+            <option value="default">Ordenação padrão</option>
+            <option value="price-asc">Menor preço</option>
+            <option value="price-desc">Maior preço</option>
+            <option value="name">Nome A-Z</option>
+          </select>
+        </label>
       </div>
       <p class="catalog-status" id="catalogStatus" hidden></p>
       <div class="products-grid" id="productsGrid"></div>
@@ -85,31 +176,36 @@
 
   <footer class="store-footer">
     <div class="footer-inner">
+      <section class="footer-brand">
+        <img src="logo.jpeg" alt="FJ Style">
+        <p>Moda com autenticidade. Escolha no site e finalize com a gente pelo WhatsApp.</p>
+        <span class="sys-status"><i></i>Atendimento online</span>
+      </section>
       <section>
-        <p class="eyebrow">Visite a FJ Style</p>
-        <h2>Nosso endereco</h2>
-        <address>Rua Antonio Teodorio de Jesus, n 23<br>Rosario do Catete - SE<br>CEP 49760-000</address>
-        <a class="map-link" href="https://maps.google.com/?q=Rua+Antonio+Teodorio+de+Jesus+23+Rosario+do+Catete+SE+49760-000" target="_blank" rel="noopener noreferrer">Abrir no Google Maps</a>
+        <p class="eyebrow">// Visite a FJ Style</p>
+        <h2>Nosso endereço</h2>
+        <address>Rua Antônio Teodório de Jesus, nº 23<br>Rosário do Catete - SE<br>CEP 49760-000</address>
+        <a class="map-link" href="https://maps.google.com/?q=Rua+Antonio+Teodorio+de+Jesus+23+Rosario+do+Catete+SE+49760-000" target="_blank" rel="noopener noreferrer">Abrir no Google Maps →</a>
         <a class="whatsapp-link" href="https://wa.me/5579998422565?text=Ola%2C%20FJ%20Style!%20Tenho%20uma%20duvida." target="_blank" rel="noopener noreferrer">
           Conclua seu pedido e combine a entrega pelo WhatsApp
           <span>(79) 99842-2565</span>
         </a>
       </section>
       <section>
-        <p class="eyebrow">Pague como preferir</p>
+        <p class="eyebrow">// Pague como preferir</p>
         <h2>Formas de pagamento</h2>
         <ul class="payment-list">
           <li>Pix</li>
           <li>Dinheiro</li>
-          <li>Cartao de debito presencial</li>
-          <li>Cartao de credito presencial</li>
-          <li>Cartao por link de pagamento</li>
-          <li>Boleto bancario</li>
+          <li>Cartão de débito presencial</li>
+          <li>Cartão de crédito presencial</li>
+          <li>Cartão por link de pagamento</li>
+          <li>Boleto bancário</li>
         </ul>
-        <p class="payment-note">Cartao de credito sem parcelamento.</p>
+        <p class="payment-note">Cartão de crédito sem parcelamento.</p>
       </section>
     </div>
-    <div class="footer-bottom">&copy; 2026 FJ Style</div>
+    <div class="footer-bottom"><span>&copy; 2026 FJ Style</span><span class="mono-label">Rosário do Catete // SE</span></div>
   </footer>
 
   <dialog id="productDialog">
@@ -120,7 +216,10 @@
   <dialog id="cartDialog" class="drawer-dialog">
     <div class="drawer">
       <div class="drawer-head">
-        <h2>Meu carrinho</h2>
+        <div>
+          <span class="mono-label">// Carrinho</span>
+          <h2>Meu carrinho</h2>
+        </div>
         <button class="dialog-close" data-close-dialog aria-label="Fechar">&times;</button>
       </div>
       <div id="cartItems"></div>
@@ -131,9 +230,13 @@
   <dialog id="checkoutDialog" class="checkout-dialog">
     <button class="dialog-close" data-close-dialog aria-label="Fechar">&times;</button>
     <div class="checkout-content">
-      <p class="eyebrow">Quase la</p>
+      <ol class="steps" aria-label="Etapas do pedido">
+        <li class="done">Carrinho</li>
+        <li class="current">Dados</li>
+        <li>WhatsApp</li>
+      </ol>
       <h2>Finalizar pedido</h2>
-      <p>Seu pedido fica pendente ate confirmarmos a disponibilidade. A entrega e combinada pelo WhatsApp.</p>
+      <p>Seu pedido fica pendente até confirmarmos a disponibilidade. A entrega é combinada pelo WhatsApp.</p>
       <form id="checkoutForm">
         <label>Seu nome<input name="customerName" maxlength="120" autocomplete="name" required></label>
         <label>Forma de pagamento
@@ -141,10 +244,10 @@
             <option value="">Selecione</option>
             <option>Pix</option>
             <option>Dinheiro</option>
-            <option>Cartao de debito presencial</option>
-            <option>Cartao de credito presencial</option>
-            <option>Cartao por link de pagamento</option>
-            <option>Boleto bancario</option>
+            <option value="Cartao de debito presencial">Cartão de débito presencial</option>
+            <option value="Cartao de credito presencial">Cartão de crédito presencial</option>
+            <option value="Cartao por link de pagamento">Cartão por link de pagamento</option>
+            <option value="Boleto bancario">Boleto bancário</option>
           </select>
         </label>
         <button class="primary-button checkout-button" id="placeOrderButton" type="submit">Enviar pedido pelo WhatsApp</button>
