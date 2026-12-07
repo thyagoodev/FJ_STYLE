@@ -3,32 +3,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#05070c">
+  <meta name="theme-color" content="#000000">
   <meta name="description" content="FJ Style - moda masculina selecionada. Camisas, bonés, shorts e calças em Rosário do Catete - SE.">
   <title>FJ Style - Loja</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="bg-fx" aria-hidden="true">
-    <div class="bg-grid"></div>
-    <div class="bg-orb orb-gold"></div>
-    <div class="bg-orb orb-white"></div>
-  </div>
-
   <div class="announce">
-    <div class="announce-track">
-      <span>✦ Coleção 2026 disponível</span>
-      <span>✦ Pagamento via Pix, cartão ou dinheiro</span>
-      <span>✦ Finalize seu pedido pelo WhatsApp</span>
-      <span>✦ Entrega combinada em Rosário do Catete e região</span>
-      <span>✦ Coleção 2026 disponível</span>
-      <span>✦ Pagamento via Pix, cartão ou dinheiro</span>
-      <span>✦ Finalize seu pedido pelo WhatsApp</span>
-      <span>✦ Entrega combinada em Rosário do Catete e região</span>
-    </div>
+    Pague com Pix, cartão ou dinheiro &middot; Entrega combinada em Rosário do Catete e região
   </div>
 
   <header class="topbar" id="topbar">
@@ -66,51 +51,26 @@
 
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-head">
-      <span class="mono-label">// Categorias</span>
+      <span class="sidebar-title">Categorias</span>
       <button class="icon-button" id="closeMenu" aria-label="Fechar">&times;</button>
     </div>
     <nav id="categoryNav"></nav>
-    <div class="sidebar-foot mono-label">FJ.STYLE / v2026</div>
   </aside>
   <div class="overlay" id="overlay"></div>
 
   <main>
     <section class="hero">
+      <img class="hero-image" src="IMG_3595.jpeg" alt="Camisas e shorts da FJ Style">
       <div class="hero-copy">
-        <p class="eyebrow"><span class="blink">▍</span>Coleção 2026 // drop ativo</p>
-        <h1>Vista seu<br><span class="glow-text">estilo.</span></h1>
-        <p class="hero-lead">Peças selecionadas para quem gosta de autenticidade. Escolha online, finalize pelo WhatsApp e combine a entrega em poucos cliques.</p>
+        <p class="eyebrow">Coleção 2026</p>
+        <h1>Vista seu estilo</h1>
+        <p class="hero-lead">Camisas, bonés, shorts e calças selecionados. Escolha online e finalize pelo WhatsApp.</p>
         <div class="hero-actions">
-          <button class="primary-button" id="shopButton">
-            Ver produtos
-            <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-          </button>
+          <button class="primary-button" id="shopButton">Ver produtos</button>
           <a class="ghost-button" href="https://wa.me/5579998422565?text=Ola%2C%20FJ%20Style!%20Tenho%20uma%20duvida." target="_blank" rel="noopener noreferrer">Falar no WhatsApp</a>
-        </div>
-        <dl class="hero-stats">
-          <div><dt>Produtos</dt><dd id="heroProductCount">--</dd></div>
-          <div><dt>Pagamento</dt><dd>Pix</dd></div>
-          <div><dt>Atendimento</dt><dd>WhatsApp</dd></div>
-        </dl>
-      </div>
-      <div class="hero-visual">
-        <div class="hud-frame">
-          <span class="corner tl"></span><span class="corner tr"></span>
-          <span class="corner bl"></span><span class="corner br"></span>
-          <img src="IMG_3595.jpeg" alt="Camisas e shorts da FJ Style">
-          <div class="scanline"></div>
-          <span class="hud-tag tag-top">SCAN://FJ-2026</span>
-          <span class="hud-tag tag-bottom"><i></i>Em estoque</span>
         </div>
       </div>
     </section>
-
-    <div class="ticker" aria-hidden="true">
-      <div class="ticker-track">
-        <span>Camisas</span><span>Bonés</span><span>Camisas de time</span><span>Short jeans</span><span>Calças</span><span>Acessórios</span><span>Pix</span><span>Entrega combinada</span>
-        <span>Camisas</span><span>Bonés</span><span>Camisas de time</span><span>Short jeans</span><span>Calças</span><span>Acessórios</span><span>Pix</span><span>Entrega combinada</span>
-      </div>
-    </div>
 
     <section class="features">
       <article class="feature">
@@ -134,10 +94,9 @@
     <section class="catalog" id="catalog">
       <div class="section-head">
         <div>
-          <p class="eyebrow">// Catálogo</p>
           <h2 id="catalogTitle">Produtos</h2>
         </div>
-        <span class="results-count mono-label" id="resultsCount"></span>
+        <span class="results-count" id="resultsCount"></span>
       </div>
 
       <div class="category-chips" id="categoryChips" role="tablist" aria-label="Categorias"></div>
@@ -146,7 +105,6 @@
         <div class="search-wrap" id="searchWrap">
           <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg>
           <input id="searchInput" type="search" placeholder="Buscar produto, categoria..." aria-label="Buscar produto">
-          <kbd>/</kbd>
         </div>
         <button class="outline-button" id="filtersButton" aria-expanded="false">
           <svg viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg>
@@ -154,13 +112,13 @@
         </button>
       </div>
       <div class="filter-panel" id="filterPanel">
-        <label><span class="mono-label">Estoque</span>
+        <label><span>Estoque</span>
           <select id="availabilityFilter" aria-label="Filtrar disponibilidade">
             <option value="all">Todos os estoques</option>
             <option value="available">Somente disponíveis</option>
           </select>
         </label>
-        <label><span class="mono-label">Ordenar</span>
+        <label><span>Ordenar</span>
           <select id="sortFilter" aria-label="Ordenar produtos">
             <option value="default">Ordenação padrão</option>
             <option value="price-asc">Menor preço</option>
@@ -179,20 +137,17 @@
       <section class="footer-brand">
         <img src="logo.jpeg" alt="FJ Style">
         <p>Moda com autenticidade. Escolha no site e finalize com a gente pelo WhatsApp.</p>
-        <span class="sys-status"><i></i>Atendimento online</span>
       </section>
       <section>
-        <p class="eyebrow">// Visite a FJ Style</p>
         <h2>Nosso endereço</h2>
         <address>Rua Antônio Teodório de Jesus, nº 23<br>Rosário do Catete - SE<br>CEP 49760-000</address>
-        <a class="map-link" href="https://maps.google.com/?q=Rua+Antonio+Teodorio+de+Jesus+23+Rosario+do+Catete+SE+49760-000" target="_blank" rel="noopener noreferrer">Abrir no Google Maps →</a>
+        <a class="map-link" href="https://maps.google.com/?q=Rua+Antonio+Teodorio+de+Jesus+23+Rosario+do+Catete+SE+49760-000" target="_blank" rel="noopener noreferrer">Ver no Google Maps</a>
         <a class="whatsapp-link" href="https://wa.me/5579998422565?text=Ola%2C%20FJ%20Style!%20Tenho%20uma%20duvida." target="_blank" rel="noopener noreferrer">
           Conclua seu pedido e combine a entrega pelo WhatsApp
           <span>(79) 99842-2565</span>
         </a>
       </section>
       <section>
-        <p class="eyebrow">// Pague como preferir</p>
         <h2>Formas de pagamento</h2>
         <ul class="payment-list">
           <li>Pix</li>
@@ -205,7 +160,7 @@
         <p class="payment-note">Cartão de crédito sem parcelamento.</p>
       </section>
     </div>
-    <div class="footer-bottom"><span>&copy; 2026 FJ Style</span><span class="mono-label">Rosário do Catete // SE</span></div>
+    <div class="footer-bottom"><span>&copy; 2026 FJ Style</span><span>Rosário do Catete - SE</span></div>
   </footer>
 
   <dialog id="productDialog">
@@ -217,7 +172,6 @@
     <div class="drawer">
       <div class="drawer-head">
         <div>
-          <span class="mono-label">// Carrinho</span>
           <h2>Meu carrinho</h2>
         </div>
         <button class="dialog-close" data-close-dialog aria-label="Fechar">&times;</button>

@@ -154,13 +154,11 @@ function renderProducts() {
   document.getElementById("catalogTitle").textContent =
     activeCategory === "Todos" ? "Produtos" : categoryLabel(activeCategory);
   document.getElementById("resultsCount").textContent =
-    `[ ${String(filtered.length).padStart(2, "0")} ${filtered.length === 1 ? "item" : "itens"} ]`;
-  document.getElementById("heroProductCount").textContent = String(products.length).padStart(2, "0");
+    `${filtered.length} ${filtered.length === 1 ? "produto" : "produtos"}`;
 
   document.getElementById("productsGrid").innerHTML = filtered.map((product, index) => {
     const soldOut = product.stock === 0;
     const low = !soldOut && hasLowStock(product);
-    const meter = Math.max(4, Math.min(100, (Number(product.stock) / 12) * 100));
     return `
     <article class="product-card ${soldOut ? "sold-out" : ""}" style="--i:${Math.min(index, 12)}">
       <div class="product-image" data-product="${product.id}">
@@ -169,19 +167,13 @@ function renderProducts() {
         <span class="quick-view">Ver detalhes</span>
       </div>
       <div class="product-info">
-        <div class="product-meta">
-          <span class="product-category">${escapeHtml(categoryLabel(product.category))}</span>
-          <span class="product-sku">#${String(product.id).padStart(4, "0")}</span>
-        </div>
+        <span class="product-category">${escapeHtml(categoryLabel(product.category))}</span>
         <h3 class="product-name">${escapeHtml(product.name)}</h3>
-        <div class="product-bottom">
-          <span class="product-price">${money(product.price)}</span>
-          <button class="add-button" data-add="${product.id}" ${soldOut || !catalogReady ? "disabled" : ""} aria-label="Adicionar ${escapeHtml(product.name)}">+</button>
-        </div>
-        <div class="stock-meter ${low || soldOut ? "low" : ""}" title="${product.stock} em estoque"><span style="width:${soldOut ? 0 : meter}%"></span></div>
+        <span class="product-price">${money(product.price)}</span>
+        <button class="add-button" data-add="${product.id}" ${soldOut ? "disabled" : ""} aria-label="Comprar ${escapeHtml(product.name)}">${soldOut ? "Esgotado" : "Comprar"}</button>
       </div>
     </article>`;
-  }).join("") || `<div class="empty-state"><strong>Nenhum produto encontrado</strong>Tente outra busca ou categoria. <code>// 0 resultados</code></div>`;
+  }).join("") || `<div class="empty-state"><strong>Nenhum produto encontrado</strong>Tente outra busca ou categoria.</div>`;
 }
 
 function openProduct(id) {
@@ -195,7 +187,7 @@ function openProduct(id) {
     <div class="product-detail">
       <div class="product-detail-image"><img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.name)}"></div>
       <div class="product-detail-copy">
-        <span class="product-category">${escapeHtml(categoryLabel(product.category))} // #${String(product.id).padStart(4, "0")}</span>
+        <span class="product-category">${escapeHtml(categoryLabel(product.category))}</span>
         <h2>${escapeHtml(product.name)}</h2>
         <div class="detail-price">${money(product.price)}</div>
         <div class="detail-pix">Pagamento via Pix, cartão ou dinheiro</div>
@@ -235,7 +227,7 @@ function openProduct(id) {
       ? `● ${available} ${available === 1 ? "unidade disponível" : "unidades disponíveis"}`
       : "● Esta variação está esgotada";
     availability.className = `variant-availability ${available > 0 ? "ok" : "out"}`;
-    document.getElementById("detailAdd").disabled = !catalogReady || available < 1;
+    document.getElementById("detailAdd").disabled = available < 1;
   }
   document.getElementById("detailAdd").onclick = () => addToCart(product.id, selectedSize, selectedColor);
   updateVariantAvailability();
@@ -250,10 +242,6 @@ function variantStock(product, size, color) {
 }
 
 function addToCart(id, size = null, color = null) {
-  if (!catalogReady) {
-    toast("Importe os produtos para o catalogo antes de comprar.");
-    return;
-  }
   const product = products.find(item => item.id === id);
   if (!product || variantStock(product, size || "", color || "") === 0) return;
   const key = `${id}::${size || ""}::${color || ""}`;
@@ -263,7 +251,7 @@ function addToCart(id, size = null, color = null) {
     return;
   }
   if (existing) existing.quantity++;
-  else cart.push({ key, id, size, color, quantity: 1 });
+  else cart.push({ key, id, size, color, quantity: 1, ...(catalogReady ? {} : { offline: true }) });
   save("fj_cart", cart);
   renderCart();
   toast("Produto adicionado ao carrinho");
@@ -283,7 +271,8 @@ function updateCartCount() {
 
 function renderCart() {
   if (catalogReady) {
-    cart = cart.filter(item => products.some(product => product.id === item.id));
+    // Itens adicionados quando o catalogo era de exemplo nao correspondem aos produtos reais.
+    cart = cart.filter(item => !item.offline && products.some(product => product.id === item.id));
     save("fj_cart", cart);
   }
   updateCartCount();
@@ -324,7 +313,7 @@ function renderCart() {
   }, 0);
   document.getElementById("cartFooter").innerHTML = `
     <div class="cart-total"><span>Total</span><span>${money(total)}</span></div>
-    <button class="primary-button checkout-button" id="checkoutButton" ${!catalogReady ? "disabled" : ""}>Finalizar pelo WhatsApp</button>
+    <button class="primary-button checkout-button" id="checkoutButton">Finalizar pelo WhatsApp</button>
     <p class="checkout-note">Conclua o pedido e combine a entrega pelo WhatsApp.</p>
   `;
 
@@ -354,7 +343,7 @@ function removeCartItem(key) {
   renderCart();
 }
 function checkout() {
-  if (!catalogReady || !cart.length) {
+  if (!cart.length) {
     toast("Seu carrinho está vazio");
     return;
   }
@@ -382,33 +371,53 @@ async function submitCheckout(event) {
     color: item.color || "",
     quantity: item.quantity
   }));
+  const localTotal = cart.reduce((sum, item) => {
+    const product = products.find(productItem => productItem.id === item.id);
+    return sum + (product ? product.price * item.quantity : 0);
+  }, 0);
   submitButton.disabled = true;
-  try {
-    const order = await api("/api/orders", {
-      method: "POST",
-      body: JSON.stringify({ customerName, paymentMethod, items })
-    });
-    const message = encodeURIComponent([
-      `Ola! Quero concluir o pedido #${order.id} da FJ Style.`,
-      `Cliente: ${customerName}`,
-      `Pagamento escolhido: ${paymentMethod}`,
-      "Entrega: combinar pelo WhatsApp.",
-      "",
-      ...productLines,
-      `Total: ${money(order.total)}`,
-      "",
-      "Por favor, confirme a disponibilidade e combine a entrega."
-    ].join("\n"));
-    cart = [];
-    save("fj_cart", cart);
-    renderCart();
-    document.getElementById("checkoutDialog").close();
-    document.getElementById("cartDialog").close();
-    window.location.href = `https://wa.me/${WHATSAPP_NUMBER}?text=${message}`;
-  } catch (error) {
-    toast(error.message);
-    submitButton.disabled = false;
+
+  // Registra o pedido no banco quando o catalogo real esta ativo. Se o servidor
+  // estiver fora do ar, o pedido segue mesmo assim pelo WhatsApp, sem numero.
+  let order = null;
+  if (catalogReady) {
+    try {
+      order = await api("/api/orders", {
+        method: "POST",
+        body: JSON.stringify({ customerName, paymentMethod, items })
+      });
+    } catch (error) {
+      const serverUnavailable = !error.status || error.status >= 500;
+      if (!serverUnavailable) {
+        toast(error.message);
+        submitButton.disabled = false;
+        return;
+      }
+      console.error("Pedido nao registrado no servidor:", error);
+    }
   }
+
+  const message = encodeURIComponent([
+    order
+      ? `Ola! Quero concluir o pedido #${order.id} da FJ Style.`
+      : "Ola! Quero fazer um pedido na FJ Style.",
+    `Cliente: ${customerName}`,
+    `Pagamento escolhido: ${paymentMethod}`,
+    "Entrega: combinar pelo WhatsApp.",
+    "",
+    ...productLines,
+    `Total: ${money(order ? order.total : localTotal)}`,
+    "",
+    "Por favor, confirme a disponibilidade e combine a entrega."
+  ].join("\n"));
+  cart = [];
+  save("fj_cart", cart);
+  renderCart();
+  submitButton.disabled = false;
+  document.getElementById("checkoutForm").reset();
+  document.getElementById("checkoutDialog").close();
+  document.getElementById("cartDialog").close();
+  window.location.href = `https://wa.me/${WHATSAPP_NUMBER}?text=${message}`;
 }
 
 async function openAdmin() {
@@ -416,7 +425,7 @@ async function openAdmin() {
     <div class="login-panel">
       <form class="login-box" id="loginForm">
         <img src="logo.jpeg" alt="FJ Style">
-        <p class="eyebrow">// Acesso restrito</p>
+        <p class="eyebrow">Acesso restrito</p>
         <h2>Área administrativa</h2>
         <input id="adminUser" placeholder="Usuario" autocomplete="username" required>
         <input id="adminPassword" type="password" placeholder="Senha" autocomplete="current-password" required>
@@ -476,7 +485,7 @@ async function renderAdmin(view = "dashboard") {
   document.getElementById("adminContent").innerHTML = `
     <div class="admin-panel">
       <aside class="admin-nav">
-        <div class="admin-brand"><img src="logo.jpeg" alt="FJ Style"><span class="mono-label">// ${escapeHtml(currentAdmin?.username || "admin")}</span></div>
+        <div class="admin-brand"><img src="logo.jpeg" alt="FJ Style"><span class="mono-label">${escapeHtml(currentAdmin?.username || "admin")}</span></div>
         ${adminNavItems.map(item =>
           `<button class="${view === item.view ? "active" : ""}" data-admin-view="${item.view}">${adminIcon(item.icon)}${item.label}</button>`
         ).join("")}
@@ -527,7 +536,7 @@ function adminIcon(name) {
 
 function renderAdminUsers() {
   document.getElementById("adminMain").innerHTML = `
-    <div class="admin-header"><h2>Administradores</h2><span class="mono-label">[ ${String(adminUsers.length).padStart(2, "0")} contas ]</span></div>
+    <div class="admin-header"><h2>Administradores</h2><span class="mono-label">${adminUsers.length} ${adminUsers.length === 1 ? "conta" : "contas"}</span></div>
     <div class="admin-grid">
       <section class="admin-card">
         <h3>Contas com acesso</h3>
