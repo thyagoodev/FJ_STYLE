@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "admin:create": "node scripts/create-admin.js",
-    "check": "node --check server.js && node --check app.js && node --check scripts/create-admin.js"
+    "check": "node --check server.js && node --check public/app.js && node --check scripts/create-admin.js && node --check lib/db-options.js && node --check api/index.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",
@@ -17,5 +17,8 @@
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.2",
     "mysql2": "^3.14.1"
+  },
+  "engines": {
+    "node": ">=18"
   }
 }

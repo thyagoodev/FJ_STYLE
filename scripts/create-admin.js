@@ -2,6 +2,7 @@ require("dotenv").config();
 
 const bcrypt = require("bcryptjs");
 const mysql = require("mysql2/promise");
+const { databaseOptions } = require("../lib/db-options");
 
 async function createAdmin() {
   const username = process.env.ADMIN_USERNAME;
@@ -16,18 +17,7 @@ async function createAdmin() {
     throw new Error("A senha administrativa deve ter pelo menos 12 caracteres.");
   }
 
-  const pool = mysql.createPool({
-    host: process.env.DB_HOST,
-    port: Number(process.env.DB_PORT) || 3306,
-    user: process.env.DB_USER,
-    password: process.env.DB_PASSWORD || "",
-    database: process.env.DB_NAME,
-    waitForConnections: true,
-    connectionLimit: 2,
-    charset: "utf8mb4",
-    // Apenas em conexoes locais (loopback): a chave RSA nao trafega por nenhuma rede.
-    allowPublicKeyRetrieval: ["127.0.0.1", "localhost", "::1"].includes(process.env.DB_HOST)
-  });
+  const pool = mysql.createPool(databaseOptions({ connectionLimit: 2 }));
 
   try {
     const passwordHash = await bcrypt.hash(password, 12);

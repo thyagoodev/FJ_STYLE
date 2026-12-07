@@ -8,6 +8,7 @@ const jwt = require("jsonwebtoken");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 const mysql = require("mysql2/promise");
+const { databaseOptions } = require("./lib/db-options");
 
 const requiredEnvironment = ["DB_HOST", "DB_USER", "DB_NAME", "JWT_SECRET"];
 const missingEnvironment = requiredEnvironment.filter(key => !process.env[key]);
@@ -44,30 +45,16 @@ const paymentMethods = new Set([
   "Cartao por link de pagamento",
   "Boleto bancario"
 ]);
-const publicAssets = new Set([
-  "app.js",
-  "styles.css",
-  "logo.jpeg",
-  "IMG_3592.png",
-  "IMG_3594.png",
-  "IMG_3595.jpeg"
-]);
+const publicDir = path.join(__dirname, "public");
+const isVercel = Boolean(process.env.VERCEL);
 
-const pool = mysql.createPool({
-  host: process.env.DB_HOST,
-  port: Number(process.env.DB_PORT) || 3306,
-  user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD || "",
-  database: process.env.DB_NAME,
-  waitForConnections: true,
-  connectionLimit: 10,
-  queueLimit: 0,
-  charset: "utf8mb4",
-  // Apenas em conexoes locais (loopback): a chave RSA nao trafega por nenhuma rede.
-  allowPublicKeyRetrieval: ["127.0.0.1", "localhost", "::1"].includes(process.env.DB_HOST)
-});
+// Na Vercel cada instancia da funcao abre poucas conexoes para nao esgotar o banco.
+const pool = mysql.createPool(databaseOptions(isVercel ? { connectionLimit: 3 } : {}));
 
 app.disable("x-powered-by");
+// Na Vercel o pedido passa por um proxy: confia nele para obter o IP real do visitante
+// (usado pelos limitadores de tentativas de login e pedidos).
+if (isVercel) app.set("trust proxy", 1);
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
@@ -887,15 +874,8 @@ app.use("/api", (req, res) => {
   res.status(404).json({ error: "Rota da API nao encontrada." });
 });
 
-app.get("/", (req, res) => {
-  res.sendFile(path.join(__dirname, "index.html"));
-});
-
-app.get("/:asset", (req, res, next) => {
-  const imageFile = /\.(?:png|jpe?g|webp|gif)$/i.test(req.params.asset);
-  if (!publicAssets.has(req.params.asset) && !imageFile) return next();
-  res.sendFile(path.join(__dirname, req.params.asset));
-});
+// Localmente o Express serve o site; na Vercel a pasta public e servida pela CDN.
+app.use(express.static(publicDir));
 
 app.use((req, res) => {
   res.status(404).send("Pagina nao encontrada.");
@@ -915,7 +895,13 @@ async function start() {
   });
 }
 
-start().catch(error => {
-  console.error("Nao foi possivel iniciar. Verifique a configuracao e a conexao com o MySQL.", error);
-  process.exitCode = 1;
-});
+// Executado com "node server.js": sobe o servidor local. Na Vercel o app e importado
+// por api/index.js e roda como funcao, sem app.listen.
+if (require.main === module) {
+  start().catch(error => {
+    console.error("Nao foi possivel iniciar. Verifique a configuracao e a conexao com o MySQL.", error);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = app;

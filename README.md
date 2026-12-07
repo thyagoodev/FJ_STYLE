@@ -47,6 +47,27 @@ npm start
 
 Abra `http://localhost:3000`. O catalogo, pedidos e estoque ficam no MySQL; entre pelo icone de usuario para administrar a loja.
 
+## Publicar na Vercel
+
+O site (pasta `public/`) e servido pela CDN da Vercel e a API roda como funcao (`api/index.js`, que carrega o `server.js`). O banco precisa estar na nuvem; o projeto usa o TiDB Cloud (compativel com MySQL, plano gratuito).
+
+1. **Banco no TiDB Cloud** (https://tidbcloud.com): crie um cluster *Serverless* (gratuito). Em **Connect**, gere uma senha e anote host, porta (4000), usuario e senha. Abra o **SQL Editor** do TiDB, cole o conteudo de `database/schema.sql` e execute.
+2. **Administrador**: no seu `.env` local, troque temporariamente `DB_HOST`, `DB_PORT=4000`, `DB_USER`, `DB_PASSWORD` e `DB_SSL=true` pelos dados do TiDB e rode `npm run admin:create`. Depois volte o `.env` para o banco local, se quiser.
+3. **Vercel** (https://vercel.com): **Add New > Project**, importe o repositorio do GitHub e, antes de clicar em **Deploy**, adicione em **Environment Variables**:
+
+| Variavel | Valor |
+| --- | --- |
+| `NODE_ENV` | `production` |
+| `DB_HOST` | host do TiDB (ex.: `gateway01.us-east-1.prod.aws.tidbcloud.com`) |
+| `DB_PORT` | `4000` |
+| `DB_USER` | usuario do TiDB (ex.: `xxxx.root`) |
+| `DB_PASSWORD` | senha gerada no TiDB |
+| `DB_NAME` | `fj_style` |
+| `DB_SSL` | `true` |
+| `JWT_SECRET` | um segredo novo (gere com o comando da secao anterior) |
+
+O `vercel.json` ja define a pasta `public`, o encaminhamento de `/api/*` e os cabecalhos de seguranca. Cada `git push` na branch `main` publica uma nova versao. Confira em `https://SEU-PROJETO.vercel.app/api/health` se aparece `"database":"connected"`.
+
 ## API inicial
 
 - `GET /api/health`: estado do servidor e do banco.
