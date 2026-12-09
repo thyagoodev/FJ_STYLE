@@ -65,14 +65,29 @@ O site (pasta `public/`) e servido pela CDN da Vercel e a API roda como funcao (
 | `DB_NAME` | `fj_style` |
 | `DB_SSL` | `true` |
 | `JWT_SECRET` | um segredo novo (gere com o comando da secao anterior) |
+| `MP_ACCESS_TOKEN` | Access Token do Mercado Pago (opcional, liga o Pix automatico) |
 
 O `vercel.json` ja define a pasta `public`, o encaminhamento de `/api/*` e os cabecalhos de seguranca. Cada `git push` na branch `main` publica uma nova versao. Confira em `https://SEU-PROJETO.vercel.app/api/health` se aparece `"database":"connected"`.
+
+## Pix automatico (Mercado Pago)
+
+Com `MP_ACCESS_TOKEN` configurado, quem escolhe Pix recebe na hora um QR code e o codigo copia e cola, valido por 30 minutos. Quando o Pix e pago, o pedido e confirmado e o estoque baixa sozinho; o cliente ve "Pagamento confirmado" e segue para o WhatsApp so para combinar a entrega.
+
+1. No banco que ja existe, execute `database/migrate-pix.sql` uma unica vez (no TiDB: SQL Editor).
+2. No Mercado Pago (https://www.mercadopago.com.br/developers/panel), crie uma aplicacao de pagamentos online (Checkout Transparente) e copie o **Access Token** de producao.
+3. Na Vercel, adicione `MP_ACCESS_TOKEN` e publique de novo.
+4. Ainda no painel do Mercado Pago, em **Webhooks**, cadastre `https://SEU-SITE/api/webhooks/mercadopago` com o evento **Order**. Sem ele o Pix tambem funciona (a tela do cliente consulta o pagamento), mas o aviso garante a confirmacao mesmo se o cliente fechar a pagina.
+
+O servidor nunca confia no conteudo do aviso: ele consulta o pedido na API do Mercado Pago com o token da loja e confere a referencia e o valor antes de marcar como pago.
 
 ## API inicial
 
 - `GET /api/health`: estado do servidor e do banco.
 - `GET /api/products`: catalogo publico.
-- `POST /api/orders`: salva o pedido como pendente e devolve um identificador para continuar pelo WhatsApp.
+- `POST /api/orders`: salva o pedido como pendente; com Pix automatico, devolve tambem o QR code.
+- `GET /api/orders/:id/payment?token=`: estado do Pix do pedido (usado pela tela de pagamento).
+- `POST /api/webhooks/mercadopago`: avisos de pagamento do Mercado Pago.
+- `GET /api/store-config`: diz ao site se o Pix automatico esta ligado.
 - `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`: sessao administrativa.
 - `GET`, `POST`, `PUT` e `DELETE /api/admin/products`: gerenciamento protegido de produtos e estoque.
 - `GET /api/admin/orders`, `PATCH /api/admin/orders/:id/status`: confirma, conclui ou cancela pedidos.

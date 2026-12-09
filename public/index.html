@@ -194,9 +194,9 @@
       <form id="checkoutForm">
         <label>Seu nome<input name="customerName" maxlength="120" autocomplete="name" required></label>
         <label>Forma de pagamento
-          <select name="paymentMethod" required>
+          <select name="paymentMethod" id="paymentMethodSelect" required>
             <option value="">Selecione</option>
-            <option>Pix</option>
+            <option value="Pix" id="pixOption">Pix</option>
             <option>Dinheiro</option>
             <option value="Cartao de debito presencial">Cartão de débito presencial</option>
             <option value="Cartao de credito presencial">Cartão de crédito presencial</option>
@@ -204,9 +204,17 @@
             <option value="Boleto bancario">Boleto bancário</option>
           </select>
         </label>
+        <label id="emailField" hidden>Seu e-mail
+          <input name="customerEmail" id="customerEmailInput" type="email" maxlength="254" autocomplete="email" placeholder="para o comprovante do Pix">
+        </label>
         <button class="primary-button checkout-button" id="placeOrderButton" type="submit">Enviar pedido pelo WhatsApp</button>
       </form>
     </div>
+  </dialog>
+
+  <dialog id="pixDialog" class="checkout-dialog">
+    <button class="dialog-close" id="pixClose" aria-label="Fechar">&times;</button>
+    <div class="checkout-content" id="pixContent"></div>
   </dialog>
 
   <dialog id="adminDialog" class="admin-dialog">

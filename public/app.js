@@ -20,6 +20,8 @@ if (!Array.isArray(legacyProducts)) legacyProducts = [];
 let cart = load("fj_cart", []);
 let activeCategory = "Todos";
 let catalogReady = false;
+let pixAutomatic = false;
+let pixPolling = null;
 const LOW_STOCK_THRESHOLD = 3;
 
 function load(key, fallback) {
@@ -347,7 +349,130 @@ function checkout() {
     toast("Seu carrinho está vazio");
     return;
   }
+  updateCheckoutForm();
   document.getElementById("checkoutDialog").showModal();
+}
+
+// Pix automatico so vale com o catalogo real e o Mercado Pago configurado no servidor.
+function pixIsAutomatic() {
+  return pixAutomatic && catalogReady;
+}
+function updateCheckoutForm() {
+  const method = document.getElementById("paymentMethodSelect").value;
+  const automatic = pixIsAutomatic() && method === "Pix";
+  document.getElementById("pixOption").textContent = pixIsAutomatic() ? "Pix (QR code na hora)" : "Pix";
+  document.getElementById("emailField").hidden = !automatic;
+  document.getElementById("customerEmailInput").required = automatic;
+  document.getElementById("placeOrderButton").textContent = automatic ? "Gerar Pix" : "Enviar pedido pelo WhatsApp";
+}
+async function loadStoreConfig() {
+  try {
+    pixAutomatic = Boolean((await api("/api/store-config")).pixAutomatic);
+  } catch {
+    pixAutomatic = false;
+  }
+}
+
+function whatsappOrderUrl(lines) {
+  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(lines.join("\n"))}`;
+}
+
+function stopPixPolling() {
+  if (pixPolling) clearInterval(pixPolling);
+  pixPolling = null;
+}
+
+function showPix(order, customerName, productLines) {
+  const content = document.getElementById("pixContent");
+  const pix = order.pix;
+  let secondsLeft = pix.expiresInSeconds;
+  content.innerHTML = `
+    <ol class="steps" aria-label="Etapas do pedido">
+      <li class="done">Carrinho</li>
+      <li class="done">Dados</li>
+      <li class="current">Pagamento</li>
+    </ol>
+    <h2>Pague com Pix</h2>
+    <p>Pedido #${order.id} &middot; <strong>${money(order.total)}</strong></p>
+    <div class="pix-box">
+      ${pix.qrCodeBase64 ? `<img class="pix-qr" src="data:image/png;base64,${escapeHtml(pix.qrCodeBase64)}" alt="QR code do Pix">` : ""}
+      <p class="pix-help">Abra o app do seu banco, escolha <strong>Pix &gt; Ler QR code</strong> ou use o <strong>Pix copia e cola</strong>:</p>
+      <div class="pix-code">
+        <input id="pixCode" readonly value="${escapeHtml(pix.qrCode)}" aria-label="Código Pix copia e cola">
+        <button class="outline-button" id="copyPix" type="button">Copiar</button>
+      </div>
+      <p class="pix-status" id="pixStatus"><span class="pix-dot"></span>Aguardando pagamento &middot; expira em <span id="pixTimer"></span></p>
+    </div>
+  `;
+  document.getElementById("copyPix").onclick = async () => {
+    const input = document.getElementById("pixCode");
+    try {
+      await navigator.clipboard.writeText(input.value);
+    } catch {
+      input.select();
+      document.execCommand("copy");
+    }
+    toast("Código Pix copiado");
+  };
+
+  const timer = document.getElementById("pixTimer");
+  const renderTimer = () => {
+    const minutes = Math.floor(secondsLeft / 60);
+    timer.textContent = `${minutes}:${String(secondsLeft % 60).padStart(2, "0")}`;
+  };
+  renderTimer();
+
+  const showPaid = () => {
+    stopPixPolling();
+    content.innerHTML = `
+      <div class="pix-paid">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg>
+        <h2>Pagamento confirmado!</h2>
+        <p>Recebemos o Pix do pedido #${order.id} (${money(order.total)}). Agora é só combinar a entrega com a loja.</p>
+        <a class="primary-button checkout-button" href="${whatsappOrderUrl([
+          `Ola! Paguei o pedido #${order.id} da FJ Style pelo Pix.`,
+          `Cliente: ${customerName}`,
+          "",
+          ...productLines,
+          `Total pago: ${money(order.total)}`,
+          "",
+          "Vamos combinar a entrega?"
+        ])}">Combinar entrega no WhatsApp</a>
+      </div>
+    `;
+  };
+  const showExpired = () => {
+    stopPixPolling();
+    document.getElementById("pixStatus").innerHTML =
+      "O tempo para pagar acabou. Se você já pagou, fale com a loja pelo WhatsApp; se não, faça o pedido de novo.";
+    document.getElementById("pixStatus").classList.add("expired");
+  };
+
+  let checking = false;
+  let ticks = 0;
+  let checksAfterExpiry = 0;
+  stopPixPolling();
+  pixPolling = setInterval(async () => {
+    secondsLeft = Math.max(secondsLeft - 1, 0);
+    renderTimer();
+    // Consulta o pagamento a cada 5 segundos, e continua por mais 30 segundos depois de
+    // expirar, para pegar um Pix pago no ultimo instante.
+    ticks++;
+    if (checking || ticks % 5 !== 0) return;
+    checking = true;
+    try {
+      const result = await api(`/api/orders/${order.id}/payment?token=${encodeURIComponent(order.token)}`);
+      if (result.paymentStatus === "paid") showPaid();
+      else if (result.paymentStatus === "expired") showExpired();
+      else if (secondsLeft === 0 && ++checksAfterExpiry > 6) showExpired();
+    } catch (error) {
+      console.error("Falha ao consultar o Pix:", error);
+    } finally {
+      checking = false;
+    }
+  }, 1000);
+
+  document.getElementById("pixDialog").showModal();
 }
 
 async function submitCheckout(event) {
@@ -356,6 +481,8 @@ async function submitCheckout(event) {
   const form = new FormData(event.currentTarget);
   const customerName = form.get("customerName").trim();
   const paymentMethod = form.get("paymentMethod");
+  const usePix = pixIsAutomatic() && paymentMethod === "Pix";
+  const customerEmail = usePix ? String(form.get("customerEmail") || "").trim() : "";
   const productLines = cart.map(item => {
     const product = products.find(productItem => productItem.id === item.id);
     if (!product) return null;
@@ -384,17 +511,31 @@ async function submitCheckout(event) {
     try {
       order = await api("/api/orders", {
         method: "POST",
-        body: JSON.stringify({ customerName, paymentMethod, items })
+        body: JSON.stringify({ customerName, customerEmail, paymentMethod, items })
       });
     } catch (error) {
       const serverUnavailable = !error.status || error.status >= 500;
-      if (!serverUnavailable) {
+      // O Pix nao tem plano B pelo WhatsApp: mostra o erro e deixa trocar a forma de pagamento.
+      if (!serverUnavailable || usePix) {
         toast(error.message);
         submitButton.disabled = false;
         return;
       }
       console.error("Pedido nao registrado no servidor:", error);
     }
+  }
+
+  if (order && order.pix) {
+    cart = [];
+    save("fj_cart", cart);
+    renderCart();
+    submitButton.disabled = false;
+    document.getElementById("checkoutForm").reset();
+    updateCheckoutForm();
+    document.getElementById("checkoutDialog").close();
+    document.getElementById("cartDialog").close();
+    showPix(order, customerName, productLines);
+    return;
   }
 
   const message = encodeURIComponent([
@@ -661,6 +802,12 @@ function renderAdminProducts() {
   bindAdminTable();
 }
 
+const paymentBadges = {
+  waiting: ' <span class="pay-badge waiting">Aguardando Pix</span>',
+  paid: ' <span class="pay-badge paid">Pix pago</span>',
+  expired: ' <span class="pay-badge expired">Pix expirado</span>'
+};
+
 function renderAdminOrders() {
   const statusLabels = {
     pending: "Pendente",
@@ -679,7 +826,7 @@ function renderAdminOrders() {
           <td class="order-items">${order.items.map(item =>
             `${escapeHtml(item.name)}${item.size ? ` (${escapeHtml(item.size)})` : ""}${item.color ? ` / ${escapeHtml(item.color)}` : ""} x${item.quantity}`
           ).join("<br>")}</td>
-          <td>${escapeHtml(order.paymentMethod)}</td>
+          <td>${escapeHtml(order.paymentMethod)}${paymentBadges[order.paymentStatus] || ""}${order.customerEmail ? `<br><small>${escapeHtml(order.customerEmail)}</small>` : ""}</td>
           <td>${money(order.total)}</td>
           <td><span class="order-status ${order.status}">${statusLabels[order.status] || escapeHtml(order.status)}</span></td>
           <td>${new Date(order.createdAt).toLocaleString("pt-BR")}</td>
@@ -691,6 +838,7 @@ function renderAdminOrders() {
       `).join("") || `<tr><td colspan="8">Ainda nao ha pedidos.</td></tr>`}</tbody>
     </table></div>
     <p class="checkout-note">Ao confirmar, o estoque das variacoes e baixado. Ao cancelar um pedido confirmado, as unidades retornam ao estoque.</p>
+    <p class="checkout-note">Pedidos com "Pix pago" sao confirmados sozinhos. Se um deles continuar pendente, faltou estoque: devolva o Pix pelo Mercado Pago ou combine com o cliente.</p>
   `;
   document.querySelectorAll("[data-order-id]").forEach(button => {
     button.onclick = async () => {
@@ -957,6 +1105,18 @@ document.getElementById("cartButton").onclick = () => {
 };
 document.getElementById("adminButton").onclick = openAdmin;
 document.getElementById("checkoutForm").onsubmit = submitCheckout;
+document.getElementById("paymentMethodSelect").onchange = updateCheckoutForm;
+document.getElementById("pixClose").onclick = () => {
+  const paying = Boolean(pixPolling);
+  if (paying && !confirm("Fechar sem pagar? O QR code deste pedido não poderá ser aberto de novo.")) return;
+  document.getElementById("pixDialog").close();
+};
+document.getElementById("pixDialog").addEventListener("cancel", event => {
+  if (pixPolling && !confirm("Fechar sem pagar? O QR code deste pedido não poderá ser aberto de novo.")) {
+    event.preventDefault();
+  }
+});
+document.getElementById("pixDialog").addEventListener("close", stopPixPolling);
 document.querySelectorAll("[data-close-dialog]").forEach(button =>
   button.onclick = () => button.closest("dialog").close()
 );
@@ -965,3 +1125,4 @@ renderCategories();
 renderSkeletons();
 renderCart();
 loadProducts();
+loadStoreConfig();

@@ -51,10 +51,19 @@ CREATE TABLE IF NOT EXISTS orders (
   payment_method VARCHAR(60) NOT NULL,
   status ENUM('pending', 'confirmed', 'completed', 'cancelled') NOT NULL DEFAULT 'pending',
   total DECIMAL(10, 2) NOT NULL,
+  customer_email VARCHAR(254) NULL,
+  -- none: pago fora do site | waiting: Pix gerado | paid: Pix pago | expired: Pix vencido
+  payment_status VARCHAR(20) NOT NULL DEFAULT 'none',
+  public_token CHAR(32) NULL,
+  mp_order_id VARCHAR(64) NULL,
+  pix_qr_code TEXT NULL,
+  pix_expires_at DATETIME NULL,
+  paid_at DATETIME NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
-  KEY idx_orders_status_created (status, created_at)
+  KEY idx_orders_status_created (status, created_at),
+  KEY idx_orders_mp_order (mp_order_id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS order_items (

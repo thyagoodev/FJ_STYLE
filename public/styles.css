@@ -606,3 +606,25 @@ dialog::backdrop { background: rgba(0, 0, 0, .5); }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   html { scroll-behavior: auto; }
 }
+
+/* Pix automatico */
+.pix-box { display: grid; gap: 14px; margin-top: 18px; justify-items: center; text-align: center; }
+.pix-qr { width: 220px; height: 220px; image-rendering: pixelated; border: 1px solid var(--line, #e5e5e5); border-radius: 8px; padding: 8px; background: #fff; }
+.pix-help { margin: 0; color: var(--muted); font-size: 13px; }
+.pix-code { display: flex; gap: 8px; width: 100%; }
+.pix-code input { flex: 1; min-width: 0; height: 44px; font-size: 12px; font-family: monospace; }
+.pix-status { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: var(--muted); }
+.pix-status.expired { color: var(--danger); }
+.pix-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warning, #b7791f); animation: pix-pulse 1.4s ease-in-out infinite; }
+.pix-status.expired .pix-dot { display: none; }
+@keyframes pix-pulse { 50% { opacity: .3; } }
+.pix-paid { display: grid; gap: 10px; justify-items: center; text-align: center; padding: 8px 0; }
+.pix-paid svg { width: 56px; height: 56px; fill: none; stroke: var(--success); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.pix-paid h2 { margin: 0; }
+.pix-paid p { margin: 0 0 8px; color: var(--muted); font-size: 14px; }
+.pix-paid a.primary-button { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.pay-badge { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+.pay-badge.waiting { color: var(--warning); background: #fef3e0; }
+.pay-badge.paid { color: var(--success); background: #e6f4ea; }
+.pay-badge.expired { color: var(--danger); background: #fdecea; }
+@media (prefers-reduced-motion: reduce) { .pix-dot { animation: none; } }

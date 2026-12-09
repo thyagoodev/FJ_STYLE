@@ -1,6 +1,7 @@
 require("dotenv").config();
 
 const path = require("node:path");
+const crypto = require("node:crypto");
 const express = require("express");
 const cookieParser = require("cookie-parser");
 const bcrypt = require("bcryptjs");
@@ -47,6 +48,11 @@ const paymentMethods = new Set([
 ]);
 const publicDir = path.join(__dirname, "public");
 const isVercel = Boolean(process.env.VERCEL);
+// Pix automatico: sem o token do Mercado Pago, o Pix continua sendo combinado pelo WhatsApp.
+const mercadoPagoToken = process.env.MP_ACCESS_TOKEN || "";
+const pixAutomatic = Boolean(mercadoPagoToken);
+const PIX_MINUTES = 30;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Na Vercel cada instancia da funcao abre poucas conexoes para nao esgotar o banco.
 const pool = mysql.createPool(databaseOptions(isVercel ? { connectionLimit: 3 } : {}));
@@ -347,6 +353,117 @@ async function changeProductStock(connection, item, amount, orderId, adminId) {
   );
 }
 
+async function mercadoPago(method, apiPath, body) {
+  let response;
+  try {
+    response = await fetch(`https://api.mercadopago.com${apiPath}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${mercadoPagoToken}`,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        ...(method === "POST" ? { "X-Idempotency-Key": crypto.randomUUID() } : {})
+      },
+      body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(10000)
+    });
+  } catch (error) {
+    console.error("Mercado Pago indisponivel:", error.name);
+    throw httpError(502, "Nao foi possivel falar com o Mercado Pago agora.");
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    // Registra so o codigo e a descricao do erro, nunca o token.
+    console.error("Mercado Pago respondeu", response.status, JSON.stringify(data?.errors || data?.message || ""));
+    throw httpError(502, "Nao foi possivel falar com o Mercado Pago agora.");
+  }
+  return data;
+}
+
+async function createPixCharge(orderId, total, customerName, email) {
+  const amount = total.toFixed(2);
+  const mpOrder = await mercadoPago("POST", "/v1/orders", {
+    type: "online",
+    processing_mode: "automatic",
+    external_reference: `fj-${orderId}`,
+    total_amount: amount,
+    payer: { email, first_name: customerName.split(/\s+/)[0].slice(0, 60) },
+    transactions: {
+      payments: [{
+        amount,
+        payment_method: { id: "pix", type: "bank_transfer" },
+        expiration_time: `PT${PIX_MINUTES}M`
+      }]
+    }
+  });
+  const method = mpOrder?.transactions?.payments?.[0]?.payment_method || {};
+  if (!mpOrder?.id || !method.qr_code) {
+    console.error("Resposta do Mercado Pago sem QR code para o pedido", orderId);
+    throw httpError(502, "O Mercado Pago nao devolveu o QR code do Pix.");
+  }
+  return {
+    mpOrderId: String(mpOrder.id),
+    qrCode: method.qr_code,
+    qrCodeBase64: method.qr_code_base64 || "",
+    ticketUrl: method.ticket_url || ""
+  };
+}
+
+// Pago o Pix, o pedido e confirmado e o estoque baixado sozinho. Se faltar estoque
+// (outra venda no meio do caminho), o pedido fica pago e pendente para a loja resolver.
+async function confirmPaidOrder(orderId) {
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [orders] = await connection.execute("SELECT status FROM orders WHERE id = ? FOR UPDATE", [orderId]);
+    if (orders[0]?.status !== "pending") {
+      await connection.rollback();
+      return;
+    }
+    const [items] = await connection.execute(
+      "SELECT product_id, product_name, variant_size, variant_color, quantity FROM order_items WHERE order_id = ?",
+      [orderId]
+    );
+    for (const item of items) {
+      await changeProductStock(connection, item, -Number(item.quantity), orderId, null);
+    }
+    await connection.execute("UPDATE orders SET status = 'confirmed' WHERE id = ?", [orderId]);
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    console.error(`Pedido #${orderId} pago, mas nao confirmado automaticamente:`, error.message);
+  } finally {
+    connection.release();
+  }
+}
+
+// O estado do pagamento vem sempre da API do Mercado Pago, consultada com o token da loja.
+// Por isso um aviso falso no webhook nao consegue marcar um pedido como pago.
+async function syncPixPayment(order) {
+  if (!pixAutomatic || !order.mp_order_id || !["waiting", "expired"].includes(order.payment_status)) {
+    return order.payment_status;
+  }
+  const mpOrder = await mercadoPago("GET", `/v1/orders/${encodeURIComponent(order.mp_order_id)}`);
+  const matches = mpOrder.external_reference === `fj-${order.id}` &&
+    Math.round(Number(mpOrder.total_amount) * 100) === Math.round(Number(order.total) * 100);
+  if (!matches) {
+    console.error(`Pedido #${order.id}: dados do Mercado Pago nao conferem.`);
+    return order.payment_status;
+  }
+  let next = order.payment_status;
+  if (mpOrder.status === "processed") next = "paid";
+  else if (["expired", "canceled", "cancelled", "failed"].includes(mpOrder.status)) next = "expired";
+  if (next === order.payment_status) return next;
+
+  const [result] = await pool.execute(
+    `UPDATE orders SET payment_status = ?, paid_at = IF(? = 'paid', UTC_TIMESTAMP(), paid_at)
+     WHERE id = ? AND payment_status IN ('waiting', 'expired')`,
+    [next, next, order.id]
+  );
+  if (next === "paid" && result.affectedRows) await confirmPaidOrder(order.id);
+  return next;
+}
+
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
@@ -385,6 +502,12 @@ app.post("/api/orders", orderLimiter, async (req, res) => {
     throw httpError(400, "Informe seu nome para registrar o pedido.");
   }
   if (!paymentMethods.has(paymentMethod)) throw httpError(400, "Selecione uma forma de pagamento valida.");
+  const customerEmail = typeof body.customerEmail === "string" ? body.customerEmail.trim() : "";
+  const usePix = pixAutomatic && paymentMethod === "Pix";
+  if (customerEmail && (customerEmail.length > 254 || !EMAIL_PATTERN.test(customerEmail))) {
+    throw httpError(400, "Informe um e-mail valido.");
+  }
+  if (usePix && !customerEmail) throw httpError(400, "Informe seu e-mail para gerar o Pix.");
   if (!rawItems.length || rawItems.length > 50) throw httpError(400, "O pedido deve conter entre 1 e 50 itens.");
 
   const mergedItems = new Map();
@@ -408,11 +531,13 @@ app.post("/api/orders", orderLimiter, async (req, res) => {
     mergedItems.set(key, { productId, size, color, quantity: combinedQuantity });
   }
 
+  let orderId;
+  let orderToken;
+  let totalCents = 0;
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
     const items = [];
-    let totalCents = 0;
     for (const requestItem of mergedItems.values()) {
       const [rows] = await connection.execute(
         "SELECT id, name, price, stock, sizes, variants FROM products WHERE id = ? FOR UPDATE",
@@ -450,17 +575,21 @@ app.post("/api/orders", orderLimiter, async (req, res) => {
       });
     }
 
+    const publicToken = crypto.randomBytes(16).toString("hex");
     const [orderResult] = await connection.execute(
-      "INSERT INTO orders (customer_name, payment_method, status, total) VALUES (?, ?, 'pending', ?)",
-      [customerName, paymentMethod, (totalCents / 100).toFixed(2)]
+      `INSERT INTO orders (customer_name, customer_email, payment_method, status, total, public_token)
+       VALUES (?, ?, ?, 'pending', ?, ?)`,
+      [customerName, customerEmail || null, paymentMethod, (totalCents / 100).toFixed(2), publicToken]
     );
+    orderId = Number(orderResult.insertId);
+    orderToken = publicToken;
     for (const item of items) {
       await connection.execute(
         `INSERT INTO order_items
           (order_id, product_id, product_name, variant_size, variant_color, quantity, unit_price, subtotal)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         [
-          orderResult.insertId,
+          orderId,
           item.productId,
           item.productName,
           item.size || null,
@@ -472,18 +601,89 @@ app.post("/api/orders", orderLimiter, async (req, res) => {
       );
     }
     await connection.commit();
-    res.status(201).json({
-      id: Number(orderResult.insertId),
-      status: "pending",
-      total: totalCents / 100,
-      paymentMethod
-    });
   } catch (error) {
     await connection.rollback();
     throw error;
   } finally {
     connection.release();
   }
+
+  const total = totalCents / 100;
+  let pix = null;
+  if (usePix) {
+    try {
+      const charge = await createPixCharge(orderId, total, customerName, customerEmail);
+      await pool.execute(
+        `UPDATE orders SET payment_status = 'waiting', mp_order_id = ?, pix_qr_code = ?,
+           pix_expires_at = DATE_ADD(UTC_TIMESTAMP(), INTERVAL ? MINUTE)
+         WHERE id = ?`,
+        [charge.mpOrderId, charge.qrCode, PIX_MINUTES, orderId]
+      );
+      pix = {
+        qrCode: charge.qrCode,
+        qrCodeBase64: charge.qrCodeBase64,
+        ticketUrl: charge.ticketUrl,
+        expiresInSeconds: PIX_MINUTES * 60
+      };
+    } catch (error) {
+      // Sem Pix gerado o pedido nao serve: cancela para nao ficar pendente no painel.
+      await pool.execute("UPDATE orders SET status = 'cancelled' WHERE id = ?", [orderId]);
+      throw httpError(502, "Nao foi possivel gerar o Pix agora. Tente de novo ou escolha outra forma de pagamento.");
+    }
+  }
+  res.status(201).json({ id: orderId, token: orderToken, status: "pending", total, paymentMethod, pix });
+});
+
+const paymentStatusLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 600,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: "Muitas consultas. Aguarde alguns minutos." }
+});
+
+// Consultado pela tela do Pix a cada poucos segundos. O token aleatorio do pedido
+// impede que alguem consulte pedidos de outras pessoas trocando o numero.
+app.get("/api/orders/:id/payment", paymentStatusLimiter, async (req, res) => {
+  const id = Number(req.params.id);
+  const token = typeof req.query.token === "string" ? req.query.token : "";
+  if (!Number.isSafeInteger(id) || id < 1 || !/^[a-f0-9]{32}$/.test(token)) {
+    throw httpError(404, "Pedido nao encontrado.");
+  }
+  const [rows] = await pool.execute(
+    `SELECT id, status, total, payment_status, mp_order_id,
+       GREATEST(TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), pix_expires_at), 0) AS expires_in
+     FROM orders WHERE id = ? AND public_token = ? LIMIT 1`,
+    [id, token]
+  );
+  const order = rows[0];
+  if (!order) throw httpError(404, "Pedido nao encontrado.");
+  let paymentStatus = order.payment_status;
+  try {
+    paymentStatus = await syncPixPayment(order);
+  } catch (error) {
+    // Falha momentanea do Mercado Pago: a tela tenta de novo na proxima consulta.
+  }
+  res.json({ id, paymentStatus, expiresInSeconds: Number(order.expires_in) || 0 });
+});
+
+// Configure esta URL no painel do Mercado Pago (Webhooks, evento "Order").
+app.post("/api/webhooks/mercadopago", async (req, res) => {
+  const body = req.body && typeof req.body === "object" ? req.body : {};
+  const mpOrderId = String(req.query["data.id"] || body.data?.id || "");
+  if (pixAutomatic && /^[A-Za-z0-9_-]{6,64}$/.test(mpOrderId)) {
+    const [rows] = await pool.execute(
+      "SELECT id, status, total, payment_status, mp_order_id FROM orders WHERE mp_order_id = ? LIMIT 1",
+      [mpOrderId]
+    );
+    // Se a consulta ao Mercado Pago falhar, o erro gera 500 e o Mercado Pago reenvia o aviso.
+    if (rows[0]) await syncPixPayment(rows[0]);
+  }
+  res.status(200).json({ received: true });
+});
+
+app.get("/api/store-config", (req, res) => {
+  res.json({ pixAutomatic });
 });
 
 app.post("/api/auth/login", loginLimiter, async (req, res) => {
@@ -616,7 +816,7 @@ app.get("/api/admin/products", requireAdmin, async (req, res) => {
 
 app.get("/api/admin/orders", requireAdmin, async (req, res) => {
   const [orders] = await pool.execute(
-    `SELECT id, customer_name, payment_method, status, total, created_at
+    `SELECT id, customer_name, customer_email, payment_method, status, total, payment_status, created_at
      FROM orders
      ORDER BY created_at DESC, id DESC
      LIMIT 200`
@@ -631,7 +831,9 @@ app.get("/api/admin/orders", requireAdmin, async (req, res) => {
     result.push({
       id: Number(order.id),
       customerName: order.customer_name,
+      customerEmail: order.customer_email,
       paymentMethod: order.payment_method,
+      paymentStatus: order.payment_status,
       status: order.status,
       total: Number(order.total),
       createdAt: order.created_at,
