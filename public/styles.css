@@ -697,3 +697,30 @@ dialog::backdrop { background: rgba(0, 0, 0, .5); }
   .info-content { padding: 28px 20px; }
 }
 @media (max-width: 560px) { .footer-bottom span { text-align: center; } }
+
+/* Selos de pagamento e envio no rodape */
+.footer-inner { grid-template-columns: 1fr 1.1fr 1.3fr .9fr; }
+.pay-badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.pay-badge-card {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-width: 56px; height: 34px; padding: 0 9px; border-radius: 5px;
+  background: #fff; color: #111; font: 800 12px/1 var(--sans); white-space: nowrap;
+}
+.pay-badge-card svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.pb-pix { color: #32bcad; font-size: 15px; letter-spacing: -.02em; }
+.pb-visa span { color: #1a1f71; font-size: 15px; font-style: italic; letter-spacing: .02em; }
+.pb-master { gap: 0; }
+.pb-master i { width: 20px; height: 20px; border-radius: 50%; background: #eb001b; }
+.pb-master i + i { margin-left: -8px; background: #f79e1b; mix-blend-mode: multiply; }
+.pb-elo span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #111; color: #fff; font-size: 11px; }
+.pb-hiper { background: #b3131b; color: #fff; font-size: 11px; font-style: italic; }
+.pb-boleto svg { width: 22px; stroke-width: 1.2; stroke-linecap: butt; }
+.pb-cash { color: #1e8e3e; }
+.pb-cash svg { width: 20px; }
+.pb-ship svg { width: 18px; height: 18px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* Repete os pontos de quebra do rodape, porque a regra de 4 colunas acima vem depois deles. */
+@media (max-width: 1080px) { .footer-inner { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 720px) { .footer-inner { grid-template-columns: 1fr; } }
+.footer-email { display: block; margin: 10px 0 0; }
+.info-content a:not(.primary-button) { color: var(--gold-dark); }
