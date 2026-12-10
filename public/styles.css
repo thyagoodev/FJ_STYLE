@@ -750,3 +750,22 @@ dialog::backdrop { background: rgba(0, 0, 0, .5); }
 @media (max-width: 860px) { .admin-panel { background: #111; } .admin-nav { margin-right: 56px; } }
 /* Elementos com o atributo hidden ficam escondidos mesmo quando outra regra define display. */
 [hidden] { display: none !important; }
+
+/* Cabecalho com a foto da loja: a foto ja tem o slogan, entao o texto fica num painel
+   preto ao lado (computador) ou embaixo (celular), sem escrever por cima da foto. */
+.hero {
+  display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: stretch;
+  height: min(540px, 72vh); min-height: 420px; padding: 0; background: #000;
+}
+.hero-image { position: relative; inset: auto; grid-column: 2; grid-row: 1; object-position: center center; }
+.hero::after {
+  content: ""; position: relative; inset: auto; grid-column: 2; grid-row: 1; z-index: 1;
+  background: linear-gradient(90deg, #000 0%, rgba(0, 0, 0, 0) 22%);
+}
+.hero-copy { grid-column: 1; grid-row: 1; align-self: center; max-width: none; padding: 0 40px 0 max(16px, calc((100vw - 1240px) / 2)); }
+@media (max-width: 720px) {
+  .hero { display: flex; flex-direction: column; height: auto; min-height: 0; padding: 0; }
+  .hero-image { width: 100%; height: auto; aspect-ratio: 16 / 9; }
+  .hero::after { display: none; }
+  .hero-copy { padding: 24px 20px 28px; }
+}
