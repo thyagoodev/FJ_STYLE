@@ -1024,18 +1024,29 @@ function shrinkImage(file) {
     };
     image.onerror = () => {
       URL.revokeObjectURL(url);
-      reject(new Error(`"${file.name}" nao e uma foto que o navegador consiga abrir.`));
+      reject(new Error(`Nao foi possivel abrir "${file.name}". Use uma foto JPG ou PNG.`));
     };
     image.src = url;
   });
 }
 
+const UPLOAD_LIMIT = 2 * 1024 * 1024;
+
 async function uploadImage(file) {
-  const blob = await shrinkImage(file);
+  let body;
+  try {
+    body = await shrinkImage(file);
+  } catch (error) {
+    // Se o navegador nao conseguir abrir a foto para reduzir, envia o arquivo como
+    // esta, desde que seja um formato aceito e caiba no limite do servidor.
+    if (/^image\/(jpeg|png|webp)$/.test(file.type) && file.size <= UPLOAD_LIMIT) body = file;
+    else throw error;
+  }
+  if (body.size > UPLOAD_LIMIT) throw new Error(`"${file.name}" ficou grande demais mesmo reduzida (limite de 2 MB).`);
   const response = await fetch("/api/admin/images", {
     method: "POST",
-    headers: { "Content-Type": "image/jpeg" },
-    body: blob
+    headers: { "Content-Type": body.type || "image/jpeg" },
+    body
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(result.error || "Nao foi possivel enviar a foto.");
@@ -1135,13 +1146,20 @@ function renderProductForm(product = null) {
   function renderVariantRows() {
     document.getElementById("variantRows").innerHTML = variantRows.map((variant, index) => {
       const sizes = SIZE_OPTIONS.includes(variant.size) || !variant.size ? SIZE_OPTIONS : [variant.size, ...SIZE_OPTIONS];
+      // No celular cada campo mostra o proprio nome; no computador vale o cabecalho da tabela.
       return `<div class="variant-row">
-        <select data-variant-size aria-label="Tamanho da variação ${index + 1}">
-          <option value="">Sem tamanho</option>
-          ${sizes.map(size => `<option ${size === variant.size ? "selected" : ""}>${escapeHtml(size)}</option>`).join("")}
-        </select>
-        <input data-variant-color list="colorOptions" maxlength="40" placeholder="Ex.: Preta" value="${escapeHtml(variant.color)}" aria-label="Cor da variação ${index + 1}">
-        <input data-variant-stock type="number" min="0" step="1" inputmode="numeric" value="${escapeHtml(variant.stock)}" aria-label="Quantidade da variação ${index + 1}">
+        <label class="vr-size"><span class="vr-label">Tamanho</span>
+          <select data-variant-size aria-label="Tamanho da variação ${index + 1}">
+            <option value="">Sem tamanho</option>
+            ${sizes.map(size => `<option ${size === variant.size ? "selected" : ""}>${escapeHtml(size)}</option>`).join("")}
+          </select>
+        </label>
+        <label class="vr-color"><span class="vr-label">Cor</span>
+          <input data-variant-color list="colorOptions" maxlength="40" placeholder="Ex.: Preta" value="${escapeHtml(variant.color)}" aria-label="Cor da variação ${index + 1}">
+        </label>
+        <label class="vr-stock"><span class="vr-label">Qtd.</span>
+          <input data-variant-stock type="number" min="0" step="1" inputmode="numeric" value="${escapeHtml(variant.stock)}" aria-label="Quantidade da variação ${index + 1}">
+        </label>
         <button type="button" class="variant-remove" data-remove-variant="${index}" aria-label="Remover variação ${index + 1}">&times;</button>
       </div>`;
     }).join("") || `<p class="image-empty">Nenhuma variação: o produto usa o "Estoque total".</p>`;

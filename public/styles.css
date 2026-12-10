@@ -725,3 +725,28 @@ dialog::backdrop { background: rgba(0, 0, 0, .5); }
 .footer-email { display: block; margin: 10px 0 0; }
 .info-content a:not(.primary-button) { color: var(--gold-dark); }
 @media (max-width: 720px) { .feature span.feature-keep { display: block; } }
+
+/* Ajustes de celular encontrados nos testes de tela */
+.product-form .variant-row label { display: block; gap: 0; font-weight: 400; min-width: 0; }
+.vr-label { display: none; }
+.product-form .upload-button { display: inline-flex; grid-auto-flow: column; align-items: center; gap: 8px; font-size: 14px; }
+@media (max-width: 560px) {
+  .variant-head { display: none; }
+  .variant-row {
+    grid-template-columns: minmax(0, 1fr) 84px 36px;
+    grid-template-areas: "size stock remove" "color color color";
+    gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg-soft);
+  }
+  .vr-size { grid-area: size; } .vr-color { grid-area: color; } .vr-stock { grid-area: stock; }
+  .variant-remove { grid-area: remove; align-self: end; margin-bottom: 4px; }
+  .vr-label { display: block; margin-bottom: 4px; color: var(--muted); font-size: 12px; font-weight: 600; }
+  .variant-row select, .variant-row input { padding: 0 10px; font-size: 16px; }
+  /* O X de fechar fica por cima do menu do painel e das etapas do checkout. */
+  .checkout-content .steps { padding-right: 40px; }
+}
+/* iPhone da zoom sozinho em campos com letra menor que 16px. */
+@media (max-width: 720px) { input, select, textarea { font-size: 16px !important; } }
+/* No tablet e no celular o menu do painel vira uma faixa: reserva o canto do X de fechar. */
+@media (max-width: 860px) { .admin-panel { background: #111; } .admin-nav { margin-right: 56px; } }
+/* Elementos com o atributo hidden ficam escondidos mesmo quando outra regra define display. */
+[hidden] { display: none !important; }
