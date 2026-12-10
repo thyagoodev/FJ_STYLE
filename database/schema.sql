@@ -22,10 +22,21 @@ CREATE TABLE IF NOT EXISTS products (
   image_url VARCHAR(1000) NOT NULL,
   sizes JSON NOT NULL,
   variants JSON NULL,
+  -- Lista de fotos; a primeira e a principal (igual a image_url).
+  images JSON NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY idx_products_category (category)
+) ENGINE=InnoDB;
+
+-- Fotos enviadas pelo painel, servidas em /api/images/:id (a Vercel nao guarda arquivos).
+CREATE TABLE IF NOT EXISTS images (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  mime VARCHAR(20) NOT NULL,
+  data MEDIUMBLOB NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS stock_movements (

@@ -628,3 +628,28 @@ dialog::backdrop { background: rgba(0, 0, 0, .5); }
 .pay-badge.paid { color: var(--success); background: #e6f4ea; }
 .pay-badge.expired { color: var(--danger); background: #fdecea; }
 @media (prefers-reduced-motion: reduce) { .pix-dot { animation: none; } }
+
+/* Fotos do produto: envio no painel e galeria na loja */
+.image-field { display: grid; gap: 10px; }
+.image-field-label { font-size: 14px; font-weight: 600; }
+.image-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
+.image-thumb { position: relative; aspect-ratio: 1; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-soft); }
+.image-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.image-thumb.loading { display: grid; place-items: center; color: var(--muted); font-size: 12px; animation: pix-pulse 1.4s ease-in-out infinite; }
+.image-main, .image-make-main { position: absolute; left: 6px; bottom: 6px; padding: 3px 8px; border: 0; border-radius: 999px; font: 600 11px var(--sans); }
+.image-main { background: var(--black); color: #fff; }
+.image-make-main { background: rgba(255, 255, 255, .92); color: var(--text); cursor: pointer; }
+.image-make-main:hover { background: #fff; }
+.image-remove { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .65); color: #fff; font-size: 17px; line-height: 1; cursor: pointer; }
+.image-remove:hover { background: var(--danger); }
+.image-empty { margin: 0; color: var(--muted); font-size: 13px; }
+.upload-button { justify-self: start; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.upload-button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.upload-button:focus-within { outline: 2px solid var(--gold); outline-offset: 2px; }
+.image-field small { color: var(--muted); font-size: 12px; }
+.product-detail-gallery { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; background: var(--bg-soft); }
+.detail-thumbs { display: flex; gap: 8px; overflow-x: auto; padding: 10px; }
+.detail-thumb { flex: 0 0 64px; height: 64px; padding: 0; border: 2px solid transparent; border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-soft); cursor: pointer; }
+.detail-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.detail-thumb.active { border-color: var(--text); }
+@media (prefers-reduced-motion: reduce) { .image-thumb.loading { animation: none; } }

@@ -69,6 +69,12 @@ O site (pasta `public/`) e servido pela CDN da Vercel e a API roda como funcao (
 
 O `vercel.json` ja define a pasta `public`, o encaminhamento de `/api/*` e os cabecalhos de seguranca. Cada `git push` na branch `main` publica uma nova versao. Confira em `https://SEU-PROJETO.vercel.app/api/health` se aparece `"database":"connected"`.
 
+## Fotos dos produtos
+
+No cadastro de produto, **Adicionar fotos** envia as fotos direto do computador ou celular (ate 8 por produto; a primeira e a principal). O navegador reduz cada foto para no maximo 1200 px antes de enviar, e o servidor guarda no MySQL, na tabela `images`, porque a Vercel nao guarda arquivos enviados. As fotos sao servidas em `/api/images/:id` com cache de 1 ano.
+
+Em um banco que ja existe, execute `database/migrate-images.sql` uma unica vez antes de publicar esta versao.
+
 ## Pix automatico (Mercado Pago)
 
 Com `MP_ACCESS_TOKEN` configurado, quem escolhe Pix recebe na hora um QR code e o codigo copia e cola, valido por 30 minutos. Quando o Pix e pago, o pedido e confirmado e o estoque baixa sozinho; o cliente ve "Pagamento confirmado" e segue para o WhatsApp so para combinar a entrega.
@@ -87,6 +93,8 @@ O servidor nunca confia no conteudo do aviso: ele consulta o pedido na API do Me
 - `POST /api/orders`: salva o pedido como pendente; com Pix automatico, devolve tambem o QR code.
 - `GET /api/orders/:id/payment?token=`: estado do Pix do pedido (usado pela tela de pagamento).
 - `POST /api/webhooks/mercadopago`: avisos de pagamento do Mercado Pago.
+- `POST /api/admin/images`: envia uma foto (JPG, PNG ou WebP, ate 2 MB; so administradores).
+- `GET /api/images/:id`: foto enviada pelo painel.
 - `GET /api/store-config`: diz ao site se o Pix automatico esta ligado.
 - `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`: sessao administrativa.
 - `GET`, `POST`, `PUT` e `DELETE /api/admin/products`: gerenciamento protegido de produtos e estoque.

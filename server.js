@@ -107,6 +107,38 @@ function parseVariants(value) {
   }
 }
 
+const MAX_PRODUCT_IMAGES = 8;
+const UPLOADED_IMAGE = /^\/api\/images\/(\d{1,18})$/;
+
+// Nome de foto da pasta public, URL HTTPS ou foto enviada pelo painel (/api/images/N).
+function isSafeImage(image) {
+  if (typeof image !== "string" || !image || image.length > 1000) return false;
+  const relative = /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(image) && !image.includes("..");
+  return relative || /^https:\/\/[^\s]+$/i.test(image) || UPLOADED_IMAGE.test(image);
+}
+
+function parseImages(row) {
+  let images = [];
+  if (Array.isArray(row.images)) images = row.images;
+  else if (typeof row.images === "string") {
+    try { images = JSON.parse(row.images); } catch { images = []; }
+  }
+  images = Array.isArray(images) ? images.filter(isSafeImage) : [];
+  return images.length ? images : [row.image_url];
+}
+
+function uploadedImageIds(images) {
+  return images.map(image => UPLOADED_IMAGE.exec(image)).filter(Boolean).map(match => match[1]);
+}
+
+// Apaga do banco as fotos enviadas que deixaram de ser usadas pelo produto.
+async function deleteUploadedImages(connection, images) {
+  const ids = uploadedImageIds(images);
+  if (ids.length) {
+    await connection.query("DELETE FROM images WHERE id IN (?)", [ids]);
+  }
+}
+
 function serializeProduct(row) {
   const variants = parseVariants(row.variants);
   const sizes = variants.length
@@ -122,6 +154,7 @@ function serializeProduct(row) {
     price: Number(row.price),
     stock: totalStock,
     image: row.image_url,
+    images: parseImages(row),
     sizes,
     colors: [...new Set(variants.map(variant => variant.color).filter(Boolean))],
     variants
@@ -136,7 +169,10 @@ function validateProduct(body) {
   const category = typeof body.category === "string" ? body.category : "";
   const price = Number(body.price);
   let stock = Number(body.stock);
-  const image = typeof body.image === "string" ? body.image.trim() : "";
+  const rawImages = Array.isArray(body.images) && body.images.length
+    ? body.images
+    : [body.image];
+  const images = [...new Set(rawImages.map(image => typeof image === "string" ? image.trim() : ""))];
   const sizes = Array.isArray(body.sizes) ? body.sizes : [];
   const rawVariants = Array.isArray(body.variants) ? body.variants : [];
   if (rawVariants.length > 100) throw httpError(400, "Um produto pode ter no maximo 100 variacoes.");
@@ -160,10 +196,6 @@ function validateProduct(body) {
   }
   if (variants.length) stock = variants.reduce((sum, variant) => sum + variant.stock, 0);
 
-  const safeRelativeImage = /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(image) &&
-    !image.includes("..") && !image.startsWith("/");
-  const safeRemoteImage = /^https:\/\/[^\s]+$/i.test(image);
-
   if (!name || name.length > 120) throw httpError(400, "Informe um nome com ate 120 caracteres.");
   if (!categories.has(category)) throw httpError(400, "Selecione uma categoria valida.");
   if (!Number.isFinite(price) || price < 0 || price > 99999999) {
@@ -172,8 +204,11 @@ function validateProduct(body) {
   if (!Number.isInteger(stock) || stock < 0 || stock > 2147483647) {
     throw httpError(400, "O estoque deve ser um numero inteiro igual ou maior que zero.");
   }
-  if (image.length > 1000 || (!safeRelativeImage && !safeRemoteImage)) {
-    throw httpError(400, "Informe o nome de uma imagem local ou uma URL HTTPS valida.");
+  if (images.length > MAX_PRODUCT_IMAGES) {
+    throw httpError(400, `Um produto pode ter no maximo ${MAX_PRODUCT_IMAGES} fotos.`);
+  }
+  if (!images.every(isSafeImage)) {
+    throw httpError(400, "Envie fotos validas para o produto.");
   }
   if (sizes.length > 20 || sizes.some(size =>
     typeof size !== "string" || !size.trim() || size.length > 30
@@ -187,7 +222,8 @@ function validateProduct(body) {
     category,
     price: price.toFixed(2),
     stock,
-    image,
+    image: images[0],
+    images,
     sizes: [...new Set([
       ...sizes.map(size => size.trim()),
       ...variants.map(variant => variant.size).filter(Boolean)
@@ -486,7 +522,7 @@ app.get("/api/health", async (req, res) => {
 
 app.get("/api/products", async (req, res) => {
   const [rows] = await pool.execute(
-    `SELECT id, name, category, price, stock, image_url, sizes, variants
+    `SELECT id, name, category, price, stock, image_url, images, sizes, variants
      FROM products
      ORDER BY created_at DESC, id DESC`
   );
@@ -682,6 +718,47 @@ app.post("/api/webhooks/mercadopago", async (req, res) => {
   res.status(200).json({ received: true });
 });
 
+const uploadLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 120,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: "Muitas fotos enviadas. Aguarde alguns minutos." }
+});
+
+// O tipo vem dos primeiros bytes do arquivo, nao do que o navegador declara.
+function detectImageType(buffer) {
+  if (buffer.length > 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return "image/jpeg";
+  if (buffer.length > 8 && buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "image/png";
+  if (buffer.length > 12 && buffer.toString("ascii", 0, 4) === "RIFF" && buffer.toString("ascii", 8, 12) === "WEBP") return "image/webp";
+  return null;
+}
+
+// Fotos enviadas pelo painel. O navegador ja reduz a foto antes de enviar.
+app.post(
+  "/api/admin/images",
+  requireAdmin,
+  uploadLimiter,
+  express.raw({ type: () => true, limit: "2mb" }),
+  async (req, res) => {
+    const data = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    const mime = detectImageType(data);
+    if (!mime) throw httpError(400, "Envie uma foto em JPG, PNG ou WebP.");
+    const [result] = await pool.execute("INSERT INTO images (mime, data) VALUES (?, ?)", [mime, data]);
+    res.status(201).json({ url: `/api/images/${Number(result.insertId)}` });
+  }
+);
+
+app.get("/api/images/:id", async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) throw httpError(404, "Foto nao encontrada.");
+  const [rows] = await pool.execute("SELECT mime, data FROM images WHERE id = ? LIMIT 1", [id]);
+  if (!rows.length) throw httpError(404, "Foto nao encontrada.");
+  // Cada foto tem um numero proprio e nunca muda: a CDN da Vercel e o navegador guardam por 1 ano.
+  res.set("Cache-Control", "public, max-age=31536000, s-maxage=31536000, immutable");
+  res.type(rows[0].mime).send(rows[0].data);
+});
+
 app.get("/api/store-config", (req, res) => {
   res.json({ pixAutomatic });
 });
@@ -807,7 +884,7 @@ app.delete("/api/admin/users/:id", requireAdmin, adminAccountLimiter, async (req
 
 app.get("/api/admin/products", requireAdmin, async (req, res) => {
   const [rows] = await pool.execute(
-    `SELECT id, name, category, price, stock, image_url, sizes, variants
+    `SELECT id, name, category, price, stock, image_url, images, sizes, variants
      FROM products
      ORDER BY created_at DESC, id DESC`
   );
@@ -939,9 +1016,9 @@ app.post("/api/admin/products/import-local", requireAdmin, async (req, res) => {
 
     for (const product of products) {
       const [result] = await connection.execute(
-        `INSERT INTO products (name, category, price, stock, image_url, sizes, variants)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [product.name, product.category, product.price, product.stock, product.image, JSON.stringify(product.sizes), JSON.stringify(product.variants)]
+        `INSERT INTO products (name, category, price, stock, image_url, images, sizes, variants)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [product.name, product.category, product.price, product.stock, product.image, JSON.stringify(product.images), JSON.stringify(product.sizes), JSON.stringify(product.variants)]
       );
       mapping.push({ legacyId: legacy[mapping.length].id ?? null, id: Number(result.insertId) });
       await recordInitialStock(connection, result.insertId, product, req.admin.id, "Importacao de catalogo local");
@@ -962,9 +1039,9 @@ app.post("/api/admin/products", requireAdmin, async (req, res) => {
   try {
     await connection.beginTransaction();
     const [result] = await connection.execute(
-      `INSERT INTO products (name, category, price, stock, image_url, sizes, variants)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [product.name, product.category, product.price, product.stock, product.image, JSON.stringify(product.sizes), JSON.stringify(product.variants)]
+      `INSERT INTO products (name, category, price, stock, image_url, images, sizes, variants)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [product.name, product.category, product.price, product.stock, product.image, JSON.stringify(product.images), JSON.stringify(product.sizes), JSON.stringify(product.variants)]
     );
     await recordInitialStock(connection, result.insertId, product, req.admin.id, "Cadastro inicial");
     await connection.commit();
@@ -985,7 +1062,7 @@ app.put("/api/admin/products/:id", requireAdmin, async (req, res) => {
   try {
     await connection.beginTransaction();
     const [rows] = await connection.execute(
-      "SELECT stock, variants FROM products WHERE id = ? FOR UPDATE",
+      "SELECT stock, variants, image_url, images FROM products WHERE id = ? FOR UPDATE",
       [id]
     );
     if (!rows.length) throw httpError(404, "Produto nao encontrado.");
@@ -1007,11 +1084,15 @@ app.put("/api/admin/products/:id", requireAdmin, async (req, res) => {
     }
     await connection.execute(
       `UPDATE products
-       SET name = ?, category = ?, price = ?, stock = ?, image_url = ?, sizes = ?, variants = ?
+       SET name = ?, category = ?, price = ?, stock = ?, image_url = ?, images = ?, sizes = ?, variants = ?
        WHERE id = ?`,
-      [product.name, product.category, product.price, product.stock, product.image, JSON.stringify(product.sizes), JSON.stringify(product.variants), id]
+      [product.name, product.category, product.price, product.stock, product.image, JSON.stringify(product.images), JSON.stringify(product.sizes), JSON.stringify(product.variants), id]
     );
     await recordStockChanges(connection, id, previousStock, previousVariants, product, req.admin.id);
+    await deleteUploadedImages(
+      connection,
+      parseImages(rows[0]).filter(image => !product.images.includes(image))
+    );
     await connection.commit();
     res.json({ ...product, id });
   } catch (error) {
@@ -1038,7 +1119,7 @@ app.delete("/api/admin/products/:id", requireAdmin, async (req, res) => {
       throw httpError(409, "Cancele ou conclua os pedidos ativos deste produto antes de exclui-lo.");
     }
     const [rows] = await connection.execute(
-      "SELECT name, stock, variants FROM products WHERE id = ? FOR UPDATE",
+      "SELECT name, stock, variants, image_url, images FROM products WHERE id = ? FOR UPDATE",
       [id]
     );
     if (!rows.length) throw httpError(404, "Produto nao encontrado.");
@@ -1062,6 +1143,7 @@ app.delete("/api/admin/products/:id", requireAdmin, async (req, res) => {
       await recordStockMovement(connection, null, rows[0].name, -Number(rows[0].stock), "Produto removido do catalogo", req.admin.id);
     }
     await connection.execute("DELETE FROM products WHERE id = ?", [id]);
+    await deleteUploadedImages(connection, parseImages(rows[0]));
     await connection.commit();
     res.status(204).end();
   } catch (error) {

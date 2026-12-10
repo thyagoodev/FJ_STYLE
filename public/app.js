@@ -187,7 +187,12 @@ function openProduct(id) {
   let selectedColor = colors[0] || "";
   document.getElementById("productDetail").innerHTML = `
     <div class="product-detail">
-      <div class="product-detail-image"><img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.name)}"></div>
+      <div class="product-detail-gallery">
+        <div class="product-detail-image"><img id="detailMainImage" src="${escapeHtml(productImages(product)[0])}" alt="${escapeHtml(product.name)}"></div>
+        ${productImages(product).length > 1 ? `<div class="detail-thumbs">${productImages(product).map((image, index) =>
+          `<button type="button" class="detail-thumb ${index === 0 ? "active" : ""}" data-detail-image="${escapeHtml(image)}" aria-label="Ver foto ${index + 1}"><img src="${escapeHtml(image)}" alt=""></button>`
+        ).join("")}</div>` : ""}
+      </div>
       <div class="product-detail-copy">
         <span class="product-category">${escapeHtml(categoryLabel(product.category))}</span>
         <h2>${escapeHtml(product.name)}</h2>
@@ -210,6 +215,11 @@ function openProduct(id) {
       </div>
     </div>
   `;
+  document.querySelectorAll("[data-detail-image]").forEach(button => button.onclick = () => {
+    document.querySelectorAll("[data-detail-image]").forEach(item => item.classList.remove("active"));
+    button.classList.add("active");
+    document.getElementById("detailMainImage").src = button.dataset.detailImage;
+  });
   document.querySelectorAll("[data-size]").forEach(button => button.onclick = () => {
     document.querySelectorAll("[data-size]").forEach(item => item.classList.remove("active"));
     button.classList.add("active");
@@ -983,6 +993,52 @@ function bindAdminTable() {
   );
 }
 
+const MAX_IMAGES = 8;
+const MAX_IMAGE_SIDE = 1200;
+
+function productImages(product) {
+  if (!product) return [];
+  return product.images && product.images.length ? product.images : [product.image];
+}
+
+// Reduz a foto no navegador (lado maior de 1200 px, JPEG) antes de enviar:
+// uma foto de celular de 4 MB vira algo em torno de 200 KB.
+function shrinkImage(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      URL.revokeObjectURL(url);
+      const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(image.naturalWidth * scale);
+      canvas.height = Math.round(image.naturalHeight * scale);
+      const context = canvas.getContext("2d");
+      context.fillStyle = "#ffffff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Nao foi possivel preparar a foto.")), "image/jpeg", 0.82);
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error(`"${file.name}" nao e uma foto que o navegador consiga abrir.`));
+    };
+    image.src = url;
+  });
+}
+
+async function uploadImage(file) {
+  const blob = await shrinkImage(file);
+  const response = await fetch("/api/admin/images", {
+    method: "POST",
+    headers: { "Content-Type": "image/jpeg" },
+    body: blob
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || "Nao foi possivel enviar a foto.");
+  return result.url;
+}
+
 function renderProductForm(product = null) {
   document.getElementById("adminMain").innerHTML = `
     <div class="admin-header"><h2>${product ? "Editar produto" : "Novo produto"}</h2></div>
@@ -994,7 +1050,16 @@ function renderProductForm(product = null) {
       <label>Preco<input name="price" type="number" min="0" step="0.01" value="${product?.price || ""}" required></label>
       <label>Estoque total (sem variacoes)<input name="stock" type="number" min="0" step="1" value="${product?.stock || 0}" required></label>
       <label>Tamanhos<input name="sizes" value="${escapeHtml(product?.sizes.join(", ") || "P, M, G, GG")}" placeholder="P, M, G, GG"></label>
-      <label>Imagem URL<input name="image" value="${escapeHtml(product?.image || "")}" placeholder="IMG_3594.png ou https://..."></label>
+      <div class="full image-field">
+        <span class="image-field-label">Fotos</span>
+        <div class="image-list" id="imageList"></div>
+        <label class="outline-button upload-button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>
+          Adicionar fotos
+          <input type="file" id="imageInput" accept="image/jpeg,image/png,image/webp,image/*" multiple hidden>
+        </label>
+        <small>A primeira foto é a principal, a que aparece na vitrine. Até ${MAX_IMAGES} fotos por produto.</small>
+      </div>
       <label class="full">Estoque por tamanho/cor
         <textarea name="variants" rows="5" placeholder="Uma variacao por linha: tamanho; cor; quantidade&#10;Exemplo: M;Preto;3">${escapeHtml((product?.variants || []).map(variant => `${variant.size}; ${variant.color}; ${variant.stock}`).join("\n"))}</textarea>
         <small>Quando preencher variacoes, o estoque total sera calculado automaticamente.</small>
@@ -1002,8 +1067,56 @@ function renderProductForm(product = null) {
       <div class="full"><button class="primary-button" type="submit">${product ? "Salvar alteracoes" : "Cadastrar produto"}</button></div>
     </form>
   `;
+  let images = productImages(product).filter(Boolean);
+  let uploading = 0;
+  const submitButton = document.querySelector("#productForm [type=submit]");
+  const submitLabel = submitButton.textContent;
+
+  function renderImageList() {
+    document.getElementById("imageList").innerHTML = images.map((image, index) => `
+      <div class="image-thumb">
+        <img src="${escapeHtml(image)}" alt="Foto ${index + 1}">
+        ${index === 0 ? `<span class="image-main">Principal</span>` : `<button type="button" class="image-make-main" data-main-image="${index}">Tornar principal</button>`}
+        <button type="button" class="image-remove" data-remove-image="${index}" aria-label="Remover foto ${index + 1}">&times;</button>
+      </div>
+    `).join("") + (uploading
+      ? Array.from({ length: uploading }, () => `<div class="image-thumb loading"><span>Enviando...</span></div>`).join("")
+      : "") || `<p class="image-empty">Nenhuma foto ainda.</p>`;
+    submitButton.disabled = uploading > 0;
+    submitButton.textContent = uploading ? "Aguarde as fotos..." : submitLabel;
+  }
+  document.getElementById("imageList").onclick = event => {
+    const remove = event.target.closest("[data-remove-image]");
+    const main = event.target.closest("[data-main-image]");
+    if (remove) images.splice(Number(remove.dataset.removeImage), 1);
+    if (main) images.unshift(...images.splice(Number(main.dataset.mainImage), 1));
+    renderImageList();
+  };
+  document.getElementById("imageInput").onchange = async event => {
+    const files = [...event.target.files].slice(0, MAX_IMAGES - images.length - uploading);
+    event.target.value = "";
+    if (!files.length) {
+      toast(`Limite de ${MAX_IMAGES} fotos por produto.`);
+      return;
+    }
+    uploading += files.length;
+    renderImageList();
+    for (const file of files) {
+      try {
+        images.push(await uploadImage(file));
+      } catch (error) {
+        toast(error.message);
+      } finally {
+        uploading--;
+        renderImageList();
+      }
+    }
+  };
+  renderImageList();
+
   document.getElementById("productForm").onsubmit = async event => {
     event.preventDefault();
+    if (uploading) return;
     const form = new FormData(event.currentTarget);
     const variantLines = form.get("variants").split(/\r?\n/).map(line => line.trim()).filter(Boolean);
     const variants = variantLines.map(line => {
@@ -1022,7 +1135,7 @@ function renderProductForm(product = null) {
       sizes: form.get("sizes").split(",").map(size => size.trim()).filter(Boolean),
       variants,
       stock: Number(form.get("stock")),
-      image: form.get("image").trim() || "IMG_3595.jpeg"
+      images: images.length ? images : ["IMG_3595.jpeg"]
     };
     if (data.variants.length) {
       data.stock = data.variants.reduce((total, variant) => total + variant.stock, 0);
