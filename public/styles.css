@@ -789,3 +789,17 @@ dialog::backdrop { background: rgba(0, 0, 0, .5); }
   clip-path: inset(0 -100vmax);
   color: #fff;
 }
+
+/* Cabecalho e categorias no mesmo dourado metalico do rodape */
+.topbar {
+  background: linear-gradient(135deg, #b8893a 0%, #e6c77a 50%, #b8893a 100%);
+  color: #111;
+}
+.topbar.scrolled { box-shadow: 0 2px 12px rgba(0, 0, 0, .3); }
+.brand img { border-radius: 6px; box-shadow: 0 1px 6px rgba(0, 0, 0, .25); }
+.header-nav button { color: #2b1f08; font-weight: 600; }
+.header-nav button:hover { color: #000; }
+.header-nav button.active { color: #000; border-bottom-color: #000; }
+.icon-button:hover, .cart-button:hover { background: rgba(0, 0, 0, .1); }
+.cart-button { color: #111; }
+.cart-count { background: #111; color: #e6c77a; }
