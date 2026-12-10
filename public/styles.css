@@ -724,3 +724,4 @@ dialog::backdrop { background: rgba(0, 0, 0, .5); }
 @media (max-width: 720px) { .footer-inner { grid-template-columns: 1fr; } }
 .footer-email { display: block; margin: 10px 0 0; }
 .info-content a:not(.primary-button) { color: var(--gold-dark); }
+@media (max-width: 720px) { .feature span.feature-keep { display: block; } }
