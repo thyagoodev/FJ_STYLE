@@ -653,3 +653,47 @@ dialog::backdrop { background: rgba(0, 0, 0, .5); }
 .detail-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .detail-thumb.active { border-color: var(--text); }
 @media (prefers-reduced-motion: reduce) { .image-thumb.loading { animation: none; } }
+
+/* Variacoes de estoque no cadastro de produto */
+.variant-field { display: grid; gap: 8px; }
+.variant-head, .variant-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, .8fr) 36px; gap: 8px; align-items: center; }
+.variant-head span { color: var(--muted); font-size: 12px; font-weight: 600; }
+#variantRows { display: grid; gap: 8px; }
+.variant-row select, .variant-row input { width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--bg); font: 400 15px var(--sans); color: var(--text); }
+.variant-row select:focus, .variant-row input:focus { outline: none; border-color: var(--text); }
+.variant-remove { width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 50%; background: var(--bg); color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; }
+.variant-remove:hover { border-color: var(--danger); color: var(--danger); }
+.add-variant { justify-self: start; }
+.variant-field small { color: var(--muted); font-size: 12px; }
+@media (max-width: 560px) {
+  .variant-head, .variant-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 64px 36px; gap: 6px; }
+  .variant-row select, .variant-row input { padding: 0 8px; font-size: 14px; }
+}
+
+/* Trocas e devolucoes / Guia de tamanhos */
+.footer-links { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 14px; }
+.footer-links button { padding: 0; border: 0; background: none; color: var(--gold); font: 500 14px var(--sans); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.footer-links button:hover { color: #e3c47a; }
+.info-dialog { width: 620px; max-height: calc(100% - 32px); }
+.info-content { padding: 32px; overflow-y: auto; max-height: calc(100vh - 32px); }
+.info-content h2 { margin: 0 0 12px; font-size: 24px; }
+.info-content h3 { margin: 22px 0 8px; font-size: 16px; }
+.info-content p, .info-content li { color: #333; font-size: 14px; line-height: 1.6; }
+.info-content p { margin: 0; }
+.info-content ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.info-note { padding: 10px 12px; border-radius: var(--radius-sm); background: var(--gold-soft); }
+.info-tip { margin-top: 8px !important; color: var(--muted) !important; font-size: 13px !important; }
+.info-action { display: inline-flex; margin-top: 18px; text-decoration: none; }
+.size-table-wrap { overflow-x: auto; }
+.size-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.size-table th, .size-table td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: center; }
+.size-table th { background: var(--bg-soft); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.size-table td:first-child { font-weight: 700; }
+.option-label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.size-guide-link { padding: 0; border: 0; background: none; color: var(--text); font: 500 13px var(--sans); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.size-guide-link:hover { color: var(--gold-dark); }
+@media (max-width: 560px) {
+  .info-dialog { width: calc(100% - 24px); }
+  .info-content { padding: 28px 20px; }
+}
+@media (max-width: 560px) { .footer-bottom span { text-align: center; } }

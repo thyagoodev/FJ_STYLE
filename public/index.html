@@ -137,6 +137,10 @@
       <section class="footer-brand">
         <img src="logo.jpeg" alt="FJ Style">
         <p>Moda com autenticidade. Escolha no site e finalize com a gente pelo WhatsApp.</p>
+        <nav class="footer-links" aria-label="Ajuda">
+          <button type="button" data-open-dialog="policyDialog">Trocas e devoluções</button>
+          <button type="button" data-open-dialog="sizeGuideDialog">Guia de tamanhos</button>
+        </nav>
       </section>
       <section>
         <h2>Nosso endereço</h2>
@@ -160,8 +164,69 @@
         <p class="payment-note">Cartão de crédito sem parcelamento.</p>
       </section>
     </div>
-    <div class="footer-bottom"><span>&copy; 2026 FJ Style</span><span>Rosário do Catete - SE</span></div>
+    <div class="footer-bottom">
+      <span>&copy; 2026 FJ-STYLE &middot; CNPJ 60.570.896/0001-76</span>
+      <span>Rua Antônio Teodório de Jesus, 23 &middot; Rosário do Catete - SE &middot; (79) 99842-2565</span>
+    </div>
   </footer>
+
+  <dialog id="policyDialog" class="info-dialog">
+    <button class="dialog-close" data-close-dialog aria-label="Fechar">&times;</button>
+    <div class="info-content">
+      <h2>Trocas e devoluções</h2>
+
+      <h3>Troca</h3>
+      <ul>
+        <li>Você tem <strong>7 dias</strong>, contados do dia em que recebeu o pedido, para pedir a troca.</li>
+        <li>A peça precisa estar <strong>sem uso, sem lavagem e com a etiqueta</strong>.</li>
+        <li>Trocamos por <strong>outro tamanho</strong> ou por <strong>outro produto</strong>. Se o novo produto custar mais, você paga a diferença.</li>
+        <li>O frete da troca é por conta do cliente, <strong>exceto em caso de defeito de fábrica</strong>: aí a loja paga o frete.</li>
+      </ul>
+
+      <h3>Desistência da compra</h3>
+      <p>Pelo Código de Defesa do Consumidor (art. 49), quem compra pela internet pode desistir em até <strong>7 dias</strong> do recebimento, sem precisar explicar o motivo. Nesse caso devolvemos o valor pago, incluindo o frete.</p>
+
+      <h3>Defeito de fábrica</h3>
+      <p>Se a peça chegar com defeito, fale com a gente com fotos do problema. Trocamos a peça e a loja paga o frete.</p>
+
+      <h3>Como pedir</h3>
+      <p>Chame a loja no WhatsApp <strong>(79) 99842-2565</strong> com o número do pedido e o que você quer trocar.</p>
+      <a class="primary-button info-action" href="https://wa.me/5579998422565?text=Ola%2C%20FJ%20Style!%20Quero%20pedir%20uma%20troca." target="_blank" rel="noopener noreferrer">Pedir troca pelo WhatsApp</a>
+    </div>
+  </dialog>
+
+  <dialog id="sizeGuideDialog" class="info-dialog">
+    <button class="dialog-close" data-close-dialog aria-label="Fechar">&times;</button>
+    <div class="info-content">
+      <h2>Guia de tamanhos</h2>
+      <p class="info-note">Medidas aproximadas, em centímetros. Elas podem variar um pouco conforme a marca e o modelo. Na dúvida, chame a loja no WhatsApp antes de comprar.</p>
+
+      <h3>Camisas e camisetas</h3>
+      <div class="size-table-wrap"><table class="size-table">
+        <thead><tr><th>Tamanho</th><th>Largura (peito)</th><th>Comprimento</th></tr></thead>
+        <tbody>
+          <tr><td>P</td><td>50</td><td>70</td></tr>
+          <tr><td>M</td><td>53</td><td>72</td></tr>
+          <tr><td>G</td><td>56</td><td>74</td></tr>
+          <tr><td>GG</td><td>59</td><td>76</td></tr>
+          <tr><td>G2</td><td>62</td><td>78</td></tr>
+        </tbody>
+      </table></div>
+      <p class="info-tip"><strong>Como medir:</strong> estenda uma camiseta sua que veste bem numa mesa. A largura é de uma axila à outra; o comprimento, do ombro até a barra.</p>
+
+      <h3>Shorts e calças</h3>
+      <div class="size-table-wrap"><table class="size-table">
+        <thead><tr><th>Tamanho</th><th>Cintura</th><th>Quadril</th></tr></thead>
+        <tbody>
+          <tr><td>38</td><td>76 a 80</td><td>94 a 98</td></tr>
+          <tr><td>40</td><td>80 a 84</td><td>98 a 102</td></tr>
+          <tr><td>42</td><td>84 a 88</td><td>102 a 106</td></tr>
+          <tr><td>44</td><td>88 a 92</td><td>106 a 110</td></tr>
+        </tbody>
+      </table></div>
+      <p class="info-tip"><strong>Como medir:</strong> passe a fita métrica em volta da cintura, na altura do umbigo, e do quadril, na parte mais larga.</p>
+    </div>
+  </dialog>
 
   <dialog id="productDialog">
     <button class="dialog-close" data-close-dialog aria-label="Fechar">&times;</button>

@@ -198,7 +198,7 @@ function openProduct(id) {
         <h2>${escapeHtml(product.name)}</h2>
         <div class="detail-price">${money(product.price)}</div>
         <div class="detail-pix">Pagamento via Pix, cartão ou dinheiro</div>
-        ${sizes.length ? `<span class="option-label">Tamanho</span>
+        ${sizes.length ? `<div class="option-label-row"><span class="option-label">Tamanho</span>${sizes.some(size => size !== "Unico") ? `<button type="button" class="size-guide-link" data-open-dialog="sizeGuideDialog">Guia de tamanhos</button>` : ""}</div>
           <div class="size-options">${sizes.map((size, index) =>
             `<button class="size-option ${index === 0 ? "active" : ""}" data-size="${escapeHtml(size)}">${escapeHtml(size)}</button>`
           ).join("")}</div>` : ""}
@@ -993,6 +993,9 @@ function bindAdminTable() {
   );
 }
 
+// Grade da loja: camisas P a G2, shorts e calcas 38 a 44, "Unico" para bones e acessorios.
+const SIZE_OPTIONS = ["P", "M", "G", "GG", "G2", "38", "40", "42", "44", "Unico"];
+const COLOR_OPTIONS = ["Preta", "Branca", "Cinza", "Azul", "Azul marinho", "Vermelha", "Verde", "Amarela", "Rosa", "Bege", "Marrom", "Laranja", "Roxa", "Off-white", "Jeans claro", "Jeans escuro"];
 const MAX_IMAGES = 8;
 const MAX_IMAGE_SIDE = 1200;
 
@@ -1060,10 +1063,14 @@ function renderProductForm(product = null) {
         </label>
         <small>A primeira foto é a principal, a que aparece na vitrine. Até ${MAX_IMAGES} fotos por produto.</small>
       </div>
-      <label class="full">Estoque por tamanho/cor
-        <textarea name="variants" rows="5" placeholder="Uma variacao por linha: tamanho; cor; quantidade&#10;Exemplo: M;Preto;3">${escapeHtml((product?.variants || []).map(variant => `${variant.size}; ${variant.color}; ${variant.stock}`).join("\n"))}</textarea>
-        <small>Quando preencher variacoes, o estoque total sera calculado automaticamente.</small>
-      </label>
+      <div class="full variant-field">
+        <span class="image-field-label">Estoque por tamanho e cor</span>
+        <div class="variant-head" aria-hidden="true"><span>Tamanho</span><span>Cor</span><span>Quantidade</span><span></span></div>
+        <div id="variantRows"></div>
+        <datalist id="colorOptions">${COLOR_OPTIONS.map(color => `<option value="${color}">`).join("")}</datalist>
+        <button type="button" class="outline-button add-variant" id="addVariant">+ Adicionar variação</button>
+        <small>Com variações, o estoque total é calculado sozinho. Sem nenhuma, vale o "Estoque total".</small>
+      </div>
       <div class="full"><button class="primary-button" type="submit">${product ? "Salvar alteracoes" : "Cadastrar produto"}</button></div>
     </form>
   `;
@@ -1114,20 +1121,60 @@ function renderProductForm(product = null) {
   };
   renderImageList();
 
+  let variantRows = (product?.variants || []).map(variant => ({ ...variant }));
+  if (!product) variantRows.push({ size: "", color: "", stock: 0 });
+
+  // Le o que esta digitado nas linhas antes de redesenhar, para nao perder nada.
+  function readVariantRows() {
+    variantRows = [...document.querySelectorAll("#variantRows .variant-row")].map(row => ({
+      size: row.querySelector("[data-variant-size]").value.trim(),
+      color: row.querySelector("[data-variant-color]").value.trim(),
+      stock: row.querySelector("[data-variant-stock]").value
+    }));
+  }
+  function renderVariantRows() {
+    document.getElementById("variantRows").innerHTML = variantRows.map((variant, index) => {
+      const sizes = SIZE_OPTIONS.includes(variant.size) || !variant.size ? SIZE_OPTIONS : [variant.size, ...SIZE_OPTIONS];
+      return `<div class="variant-row">
+        <select data-variant-size aria-label="Tamanho da variação ${index + 1}">
+          <option value="">Sem tamanho</option>
+          ${sizes.map(size => `<option ${size === variant.size ? "selected" : ""}>${escapeHtml(size)}</option>`).join("")}
+        </select>
+        <input data-variant-color list="colorOptions" maxlength="40" placeholder="Ex.: Preta" value="${escapeHtml(variant.color)}" aria-label="Cor da variação ${index + 1}">
+        <input data-variant-stock type="number" min="0" step="1" inputmode="numeric" value="${escapeHtml(variant.stock)}" aria-label="Quantidade da variação ${index + 1}">
+        <button type="button" class="variant-remove" data-remove-variant="${index}" aria-label="Remover variação ${index + 1}">&times;</button>
+      </div>`;
+    }).join("") || `<p class="image-empty">Nenhuma variação: o produto usa o "Estoque total".</p>`;
+  }
+  document.getElementById("addVariant").onclick = () => {
+    readVariantRows();
+    const last = variantRows[variantRows.length - 1];
+    // Repete o tamanho da linha de cima: o comum e cadastrar varias cores do mesmo tamanho.
+    variantRows.push({ size: last ? last.size : "", color: "", stock: 0 });
+    renderVariantRows();
+    document.querySelector("#variantRows .variant-row:last-child [data-variant-color]").focus();
+  };
+  document.getElementById("variantRows").onclick = event => {
+    const remove = event.target.closest("[data-remove-variant]");
+    if (!remove) return;
+    readVariantRows();
+    variantRows.splice(Number(remove.dataset.removeVariant), 1);
+    renderVariantRows();
+  };
+  renderVariantRows();
+
   document.getElementById("productForm").onsubmit = async event => {
     event.preventDefault();
     if (uploading) return;
     const form = new FormData(event.currentTarget);
-    const variantLines = form.get("variants").split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-    const variants = variantLines.map(line => {
-      const columns = line.split(";").map(value => value.trim());
-      if (columns.length !== 3 || (!columns[0] && !columns[1]) || !/^\d+$/.test(columns[2])) return null;
-      return { size: columns[0], color: columns[1], stock: Number(columns[2]) };
-    });
-    if (variants.some(variant => !variant)) {
-      toast("Use uma linha por variacao no formato tamanho; cor; quantidade.");
+    readVariantRows();
+    // Linhas sem tamanho e sem cor sao ignoradas (ex.: a linha vazia de um produto novo).
+    const filledRows = variantRows.filter(row => row.size || row.color);
+    if (filledRows.some(row => !/^\d+$/.test(String(row.stock).trim()))) {
+      toast("Informe a quantidade de cada variação (0 ou mais).");
       return;
     }
+    const variants = filledRows.map(row => ({ size: row.size, color: row.color, stock: Number(row.stock) }));
     const data = {
       name: form.get("name").trim(),
       category: form.get("category"),
@@ -1219,6 +1266,13 @@ document.getElementById("cartButton").onclick = () => {
 document.getElementById("adminButton").onclick = openAdmin;
 document.getElementById("checkoutForm").onsubmit = submitCheckout;
 document.getElementById("paymentMethodSelect").onchange = updateCheckoutForm;
+// Botoes do rodape e da janela do produto que abrem "Trocas" e "Guia de tamanhos".
+document.addEventListener("click", event => {
+  const opener = event.target.closest("[data-open-dialog]");
+  if (!opener) return;
+  const dialog = document.getElementById(opener.dataset.openDialog);
+  if (dialog && !dialog.open) dialog.showModal();
+});
 document.getElementById("pixClose").onclick = () => {
   const paying = Boolean(pixPolling);
   if (paying && !confirm("Fechar sem pagar? O QR code deste pedido não poderá ser aberto de novo.")) return;
