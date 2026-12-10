@@ -136,6 +136,7 @@
         <nav class="footer-links" aria-label="Ajuda">
           <button type="button" data-open-dialog="policyDialog">Trocas e devoluções</button>
           <button type="button" data-open-dialog="sizeGuideDialog">Guia de tamanhos</button>
+          <button type="button" data-open-dialog="privacyDialog">Política de privacidade</button>
         </nav>
       </section>
       <section>
@@ -205,6 +206,51 @@
       <h3>Como pedir</h3>
       <p>Chame a loja no WhatsApp <strong>(79) 99842-2565</strong> ou mande um e-mail para <a href="mailto:fjstylee00@gmail.com">fjstylee00@gmail.com</a> com o número do pedido e o que você quer trocar.</p>
       <a class="primary-button info-action" href="https://wa.me/5579998422565?text=Ola%2C%20FJ%20Style!%20Quero%20pedir%20uma%20troca." target="_blank" rel="noopener noreferrer">Pedir troca pelo WhatsApp</a>
+    </div>
+  </dialog>
+
+  <dialog id="privacyDialog" class="info-dialog">
+    <button class="dialog-close" data-close-dialog aria-label="Fechar">&times;</button>
+    <div class="info-content">
+      <h2>Política de privacidade</h2>
+      <p class="info-note">Atualizada em dezembro de 2026. Esta política explica, de forma simples, quais dados a FJ-STYLE recebe pelo site, para que usa e quais são os seus direitos pela Lei Geral de Proteção de Dados (LGPD, Lei 13.709/2018).</p>
+
+      <h3>Quem cuida dos seus dados</h3>
+      <p><strong>FJ-STYLE</strong>, CNPJ 60.570.896/0001-76, Rua Antônio Teodório de Jesus, 23, Rosário do Catete - SE. Contato: <a href="mailto:fjstylee00@gmail.com">fjstylee00@gmail.com</a> ou WhatsApp (79) 99842-2565.</p>
+
+      <h3>Quais dados recebemos</h3>
+      <ul>
+        <li><strong>Ao fazer um pedido:</strong> seu nome, a forma de pagamento escolhida, os produtos e o valor.</li>
+        <li><strong>Se pagar com Pix:</strong> também o seu e-mail, que o Mercado Pago pede para gerar a cobrança e enviar o comprovante.</li>
+        <li><strong>Pelo WhatsApp:</strong> telefone e endereço de entrega, que você mesmo nos envia na conversa. Esses dados não ficam guardados no site.</li>
+      </ul>
+      <p>Não pedimos CPF, não guardamos dados de cartão e não vendemos nem alugamos seus dados para ninguém.</p>
+
+      <h3>Para que usamos</h3>
+      <ul>
+        <li>Separar, cobrar e entregar o seu pedido.</li>
+        <li>Falar com você sobre o pedido, trocas e devoluções.</li>
+        <li>Cumprir obrigações legais, como registros fiscais e de vendas.</li>
+      </ul>
+
+      <h3>Com quem os dados são compartilhados</h3>
+      <ul>
+        <li><strong>Mercado Pago:</strong> nome, e-mail e valor, apenas quando o pagamento é por Pix.</li>
+        <li><strong>Vercel</strong> (hospedagem do site) e <strong>TiDB Cloud</strong> (banco de dados): guardam as informações do site em servidores que podem ficar fora do Brasil, com proteção e acesso restrito.</li>
+        <li><strong>Google Fonts:</strong> fornece as letras do site; ao carregar a página, seu navegador se conecta ao Google, que recebe dados técnicos como o endereço IP.</li>
+      </ul>
+
+      <h3>Cookies e dados no seu navegador</h3>
+      <p>O site não usa cookies de propaganda nem de rastreamento. O seu carrinho fica salvo apenas no seu próprio navegador, para não se perder se você fechar a página. O único cookie é o de acesso da área administrativa, usado só pela equipe da loja.</p>
+
+      <h3>Por quanto tempo guardamos</h3>
+      <p>Os dados dos pedidos ficam guardados pelo tempo necessário para atender você e cumprir as obrigações legais e fiscais (em geral, até 5 anos). Depois disso, são apagados.</p>
+
+      <h3>Seus direitos</h3>
+      <p>A qualquer momento você pode pedir para <strong>saber quais dados temos</strong> sobre você, <strong>corrigir</strong>, <strong>apagar</strong> (quando a lei permitir) ou tirar dúvidas sobre o uso deles. É só mandar um e-mail para <a href="mailto:fjstylee00@gmail.com">fjstylee00@gmail.com</a> ou chamar no WhatsApp. Respondemos o quanto antes, em até 15 dias.</p>
+
+      <h3>Segurança</h3>
+      <p>O site usa conexão segura (HTTPS), e só a equipe da loja, com senha, acessa os pedidos.</p>
     </div>
   </dialog>
 
@@ -286,6 +332,7 @@
           <input name="customerEmail" id="customerEmailInput" type="email" maxlength="254" autocomplete="email" placeholder="para o comprovante do Pix">
         </label>
         <button class="primary-button checkout-button" id="placeOrderButton" type="submit">Enviar pedido pelo WhatsApp</button>
+        <p class="privacy-note">Seus dados são usados só para o seu pedido. Veja a <button type="button" data-open-dialog="privacyDialog">política de privacidade</button>.</p>
       </form>
     </div>
   </dialog>

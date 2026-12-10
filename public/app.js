@@ -1284,7 +1284,7 @@ document.getElementById("cartButton").onclick = () => {
 document.getElementById("adminButton").onclick = openAdmin;
 document.getElementById("checkoutForm").onsubmit = submitCheckout;
 document.getElementById("paymentMethodSelect").onchange = updateCheckoutForm;
-// Botoes do rodape e da janela do produto que abrem "Trocas" e "Guia de tamanhos".
+// Botoes que abrem "Trocas", "Guia de tamanhos" e "Politica de privacidade".
 document.addEventListener("click", event => {
   const opener = event.target.closest("[data-open-dialog]");
   if (!opener) return;

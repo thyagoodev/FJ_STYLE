@@ -838,3 +838,7 @@ body > main .add-button { border-color: #fff; background: transparent; color: #f
 body > main .add-button:hover:not(:disabled) { border-color: var(--gold); background: var(--gold); color: #000; }
 body > main .add-button:disabled { border-color: #333; background: #141414; color: #777; }
 body > main .skeleton-card div { background: linear-gradient(90deg, #1a1a1a 25%, #262626 50%, #1a1a1a 75%); background-size: 200% 100%; }
+
+/* Aviso de privacidade embaixo do botao de enviar pedido */
+.privacy-note { margin: 10px 0 0; color: var(--muted); font-size: 12px; text-align: center; }
+.privacy-note button { padding: 0; border: 0; background: none; color: var(--gold-dark); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
